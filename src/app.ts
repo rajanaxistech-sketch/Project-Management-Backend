@@ -1,0 +1,20 @@
+import express from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { appConfig } from './config/env';
+import routes from './routes';
+import { errorHandler } from './middlewares/error.middleware';
+import { notFound } from './middlewares/not-found.middleware';
+export const app = express();
+app.set('trust proxy', 'loopback');
+app.use((_req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+app.use(
+  helmet(),
+  cors({ origin: new URL(appConfig().FRONTEND_URL).origin }),
+  express.json({ limit: '64kb' }),
+);
+app.use('/api/v1', routes);
+app.use(notFound, errorHandler);

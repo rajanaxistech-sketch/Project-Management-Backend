@@ -1,0 +1,14 @@
+import { Router } from 'express';
+import { auth } from '../middlewares/auth.middleware';
+import { authLimit } from '../middlewares/rate-limit.middleware';
+import { validate } from '../middlewares/validate.middleware';
+import * as c from '../controllers/auth.controller';
+import * as v from '../validators/auth.validator';
+const router = Router();
+router.post('/login', authLimit, validate(v.login), c.login);
+router.get('/me', auth, c.me);
+router.post('/logout', auth, c.logout);
+router.patch('/change-password', authLimit, auth, validate(v.change), c.change);
+router.post('/forgot-password', authLimit, validate(v.forgot), c.forgot);
+router.post('/reset-password', authLimit, validate(v.reset), c.reset);
+export default router;

@@ -1,0 +1,66 @@
+{
+  "name": "Project Management - stage",
+  "_postman_variable_scope": "environment",
+  "values": [
+    {
+      "key": "baseUrl",
+      "value": "https://api.example.com/api/v1",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "email",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "password",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "newPassword",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "resetToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "roleId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "memberEmail",
+      "value": "member@example.com",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "memberPassword",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    }
+  ]
+}

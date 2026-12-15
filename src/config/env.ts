@@ -1,0 +1,81 @@
+import { readFileSync } from 'node:fs';
+import { parse } from 'dotenv';
+import { z } from 'zod';
+function read(file: string) {
+  try {
+    return parse(readFileSync(file));
+  } catch {
+    throw Error('Cannot read ' + file);
+  }
+}
+function validate<T>(schema: z.ZodType<T>, input: unknown) {
+  const result = schema.safeParse(input);
+  if (!result.success)
+    throw Error(
+      'Invalid or missing settings: ' + result.error.issues.map((i) => i.path.join('.')).join(', '),
+    );
+  return result.data;
+}
+export const { APP_ENV } = validate(
+  z.object({ APP_ENV: z.enum(['local', 'stage']) }),
+  read('.env'),
+);
+const file = read('env/.env.' + APP_ENV);
+const port = z.coerce.number().int().min(1).max(65535);
+const required = z.string().trim().min(1);
+export const db = validate(
+  z.object({
+    DB_HOST: required,
+    DB_PORT: port,
+    DB_USERNAME: required,
+    DB_PASSWORD: z.string().min(1),
+    DB_NAME: required,
+    DB_SSL: z.enum(['true', 'false']).transform((v) => v === 'true'),
+  }),
+  file,
+);
+export function appConfig() {
+  return validate(
+    z.object({
+      PORT: port,
+      APP_URL: z.url({ protocol: /^https?$/ }),
+      FRONTEND_URL: z.url({ protocol: /^https?$/ }),
+      JWT_SECRET: required.min(32),
+      JWT_EXPIRES_IN: z.string().regex(/^[1-9]\d*[smhd]$/),
+    }),
+    file,
+  );
+}
+export function mailConfig() {
+  if (
+    APP_ENV === 'local' &&
+    !file.SMTP_HOST &&
+    !file.SMTP_USER &&
+    !file.SMTP_PASSWORD &&
+    !file.EMAIL_FROM
+  )
+    return null;
+  return validate(
+    z.object({
+      SMTP_HOST: required,
+      SMTP_PORT: port,
+      SMTP_USER: required,
+      SMTP_PASSWORD: z.string().min(1),
+      EMAIL_FROM: z.email(),
+    }),
+    file,
+  );
+}
+export function adminConfig() {
+  return validate(
+    z.object({
+      ADMIN_EMAIL: z.email().toLowerCase(),
+      ADMIN_NAME: required.max(100),
+      ADMIN_PASSWORD: z
+        .string()
+        .min(12)
+        .refine((s) => Buffer.byteLength(s) <= 72),
+    }),
+    file,
+  );
+}

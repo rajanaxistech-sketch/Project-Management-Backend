@@ -1,0 +1,84 @@
+import { users } from '../repositories/user.repository';
+import { resets, readReset } from '../repositories/password-reset.repository';
+import { ApiError } from '../utils/api-error';
+import { hashPassword, verifyPassword } from '../utils/password';
+import { sign, verify } from '../utils/jwt';
+import { randomToken, digest } from '../utils/token';
+import { invalidReset, invalidSession } from '../constants/messages';
+import { RESET_MINUTES } from '../constants/app.constants';
+import { sendEmail } from './email.service';
+import { appConfig } from '../config/env';
+import { transport } from '../config/mail';
+import { User } from '../entities/user.entity';
+export function profile({
+  id,
+  name,
+  email,
+  role,
+  isActive,
+  createdAt,
+  updatedAt,
+  lastLoginAt,
+}: User) {
+  return { id, name, email, role, isActive, createdAt, updatedAt, lastLoginAt };
+}
+export async function login(email: string, password: string) {
+  const user = await users.byEmail(email);
+  if (!user?.isActive || !(await verifyPassword(password, user.password)))
+    throw new ApiError(401, 'Invalid email or password');
+  user.lastLoginAt = new Date();
+  await users.login(user.id, user.lastLoginAt);
+  return { token: sign({ sub: user.id, version: user.tokenVersion }), user: profile(user) };
+}
+export async function authenticate(token: string) {
+  let claims;
+  try {
+    claims = verify(token);
+  } catch {
+    throw new ApiError(401, invalidSession);
+  }
+  const account = await users.session(claims.sub, claims.version);
+  if (!account) throw new ApiError(401, invalidSession);
+  return account;
+}
+export const logout = (user: User) => users.logout(user.id);
+export async function change(user: User, current: string, next: string) {
+  const updated = await resets.replace(user.id, await hashPassword(next), async (locked) => {
+    if (
+      locked.tokenVersion !== user.tokenVersion ||
+      !(await verifyPassword(current, locked.password))
+    )
+      throw new ApiError(401, 'Invalid current password');
+  });
+  if (!updated) throw new ApiError(401, invalidSession);
+}
+export function requestRecovery(email: string) {
+  if (!transport) throw new ApiError(503, 'Configure SMTP to enable password recovery');
+  void forgot(email).catch(() => console.error('Password recovery delivery failed'));
+}
+async function forgot(email: string) {
+  const user = await users.byEmail(email);
+  if (!user?.isActive) return;
+  const token = randomToken();
+  const resetUrl = new URL('/reset-password', appConfig().FRONTEND_URL);
+  resetUrl.searchParams.set('token', token);
+  if (!(await resets.issue(user, digest(token), new Date(Date.now() + RESET_MINUTES * 60000))))
+    return;
+  await sendEmail({
+    to: email,
+    subject: 'Reset your password',
+    template: 'forgot-password',
+    context: { name: user.name, resetUrl: resetUrl.href, minutes: RESET_MINUTES },
+  });
+}
+export async function reset(token: string, next: string) {
+  const hash = digest(token);
+  const request = await resets.find(hash);
+  const error = new ApiError(400, invalidReset);
+  if (!request || request.usedAt || request.expiresAt <= new Date()) throw error;
+  const updated = await resets.replace(request.user.id, await hashPassword(next), async (_, m) => {
+    const locked = await readReset(m, hash);
+    if (!locked || locked.usedAt || locked.expiresAt <= new Date()) throw error;
+  });
+  if (!updated) throw error;
+}

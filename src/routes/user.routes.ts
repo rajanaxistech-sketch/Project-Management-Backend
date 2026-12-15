@@ -1,0 +1,18 @@
+import { Router } from 'express';
+import { auth } from '../middlewares/auth.middleware';
+import { allow } from '../middlewares/role.middleware';
+import { validate } from '../middlewares/validate.middleware';
+import { RoleName } from '../enums/role.enum';
+import * as c from '../controllers/user.controller';
+import * as v from '../validators/user.validator';
+import { idParams } from '../validators/common.validator';
+const router = Router();
+const admin = [auth, allow(RoleName.ADMIN)];
+const id = validate(idParams, 'params');
+router.get('/roles', ...admin, c.roles);
+router.get('/users', ...admin, validate(v.list, 'query'), c.list);
+router.post('/users', ...admin, validate(v.create), c.create);
+router.get('/users/:id', ...admin, id, c.find);
+router.patch('/users/:id', ...admin, id, validate(v.edit), c.edit);
+router.patch('/users/:id/status', ...admin, id, validate(v.status), c.edit);
+export default router;
