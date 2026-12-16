@@ -1,66 +1,160 @@
-import { users } from '../repositories/user.repository';
-import { roles } from '../repositories/role.repository';
-import { getSetting } from '../repositories/setting.repository';
+import { EntityManager } from 'typeorm';
+import { source } from '../database/data-source';
+import { Role } from '../entities/role.entity';
+import { User } from '../entities/user.entity';
+import { UserProject } from '../entities/user-project.entity';
+import { Access, Policy } from '../interfaces/access.interface';
 import { NewUser, UserEdit, UserQuery } from '../validators/user.validator';
-import { RoleName } from '../enums/role.enum';
 import { ApiError } from '../utils/api-error';
 import { hashPassword } from '../utils/password';
-import { paginate } from '../utils/pagination';
-import { PAGE_SIZE } from '../constants/app.constants';
+import { publicUser } from '../utils/profile';
+import { adminWrite, authorize, canManage, deny, isSuper, resolveAccess } from './access.service';
+import { replaceProjects } from './project.service';
+import { projects } from '../repositories/project.repository';
+import { invalidate } from '../repositories/password-reset.repository';
+import { scopedUsers } from '../repositories/user.repository';
 import { sendEmail } from './email.service';
 import { appConfig } from '../config/env';
-export const listRoles = roles.all;
-export async function find(id: string) {
-  const user = await users.find(id);
-  if (!user) throw new ApiError(404, 'User not found');
-  return user;
-}
-async function getRole(id: string) {
-  const role = await roles.find(id);
-  if (!role) throw new ApiError(400, 'Unknown role');
+import { SYSTEM, PROJECT_ASSIGN } from '../constants/permissions';
+import { pageSize, paginate, term } from '../utils/pagination';
+import { profile } from './auth.service';
+
+async function roleFor(m: EntityManager, a: Access, id: string) {
+  const role = await m.findOneBy(Role, { id, isActive: true });
+  if (!role) throw new ApiError(400, 'Unknown or inactive role');
+  if (!(await canManage(m, a, role))) deny();
   return role;
 }
-export async function create({ name, email, password, roleId }: NewUser) {
-  const role = await getRole(roleId);
-  const id = await users.create({ name, email, role, password: await hashPassword(password) });
+function names(input: UserEdit, u?: User) {
+  const firstName = input.name ?? input.firstName ?? u?.firstName ?? '';
+  const lastName = input.name ? null : input.lastName === undefined ? u?.lastName : input.lastName;
+  const name = [firstName, lastName].filter(Boolean).join(' ');
+  if (!name || name.length > 100) throw new ApiError(400, 'Full name must be 1 to 100 characters');
+  return { name, firstName, lastName };
+}
+export async function create(actor: User, policy: Policy, input: NewUser) {
+  const password = await hashPassword(input.password);
+  const result = await adminWrite(actor, policy, async (m, a) => {
+    const role = await roleFor(m, a, input.roleId);
+    const fields = names(input);
+    const row = await m.insert(User, {
+      ...fields,
+      email: input.email,
+      password,
+      role,
+      mobileNumber: 'mobileNumber' in input ? input.mobileNumber : undefined,
+      createdBy: actor.id,
+    });
+    const id = row.identifiers[0].id as string;
+    if ('projectIds' in input && input.projectIds) {
+      authorize(a, { superOnly: true, all: [PROJECT_ASSIGN] });
+      if (isSuper(role)) deny();
+      await replaceProjects(m, a, id, input.projectIds);
+    }
+    return publicUser(await m.findOneOrFail(User, { where: { id }, relations: { role: true } }));
+  });
   void sendEmail({
-    to: email,
+    to: result.email,
     subject: 'Welcome',
     template: 'welcome',
-    context: { name, loginUrl: new URL('/login', appConfig().FRONTEND_URL).href },
+    context: { name: result.name, loginUrl: new URL('/login', appConfig().FRONTEND_URL).href },
   }).catch(() => console.error('Welcome email failed'));
-  return find(id);
+  return result;
 }
-export async function edit(id: string, input: UserEdit) {
-  const role = input.roleId ? await getRole(input.roleId) : undefined;
-  await users.edit(id, async (user, count) => {
-    if (!user) throw new ApiError(404, 'User not found');
-    const active = input.isActive ?? user.isActive;
-    const nextRole = role ?? user.role;
-    if (
-      user.isActive &&
-      user.role.name === RoleName.ADMIN &&
-      count === 1 &&
-      (!active || nextRole.name !== RoleName.ADMIN)
-    )
-      throw new ApiError(409, 'Keep at least one active administrator');
-    if (
-      active !== user.isActive ||
-      nextRole.id !== user.role.id ||
-      (input.email && input.email !== user.email)
-    )
-      user.tokenVersion++;
-    user.role = nextRole;
-    user.isActive = active;
-    user.name = input.name ?? user.name;
-    user.email = input.email ?? user.email;
+export async function find(a: Access, id: string) {
+  const u = await scopedUsers(a).andWhere('u.id=:id', { id }).getOne();
+  if (!u) throw new ApiError(404, 'User not found');
+  return {
+    ...publicUser(u),
+    projects: await projects(source.manager, isSuper(u.role) ? undefined : u.id),
+  };
+}
+export async function list(a: Access, q: UserQuery) {
+  const limit = await pageSize(q.limit);
+  const query = scopedUsers(a);
+  if (q.search)
+    query.andWhere(
+      "(LOWER(u.name) LIKE :term ESCAPE '!' OR LOWER(u.email) LIKE :term ESCAPE '!' OR u.mobileNumber LIKE :term ESCAPE '!')",
+      { term: term(q.search) },
+    );
+  if (q.role) query.andWhere('role.name=:roleName', { roleName: q.role });
+  if (q.roleId) query.andWhere('role.id=:rid', { rid: q.roleId });
+  if (q.isActive !== undefined) query.andWhere('u.isActive=:active', { active: q.isActive });
+  if (q.projectId)
+    query.andWhere(
+      'EXISTS (SELECT 1 FROM user_projects up WHERE up.user_id=u.id AND up.project_id=:pid)',
+      { pid: q.projectId },
+    );
+  const [rows, total] = await query
+    .orderBy('u.' + q.sortBy, q.sortOrder)
+    .addOrderBy('u.id', 'ASC')
+    .offset((q.page - 1) * limit)
+    .limit(limit)
+    .getManyAndCount();
+  return { data: rows.map(publicUser), pagination: paginate(q.page, limit, total) };
+}
+export function dropdown(a: Access) {
+  return scopedUsers(a)
+    .select(['u.id', 'u.name'])
+    .andWhere('u.isActive=:active AND role.isActive=:active', { active: true })
+    .orderBy('u.name', 'ASC')
+    .getMany();
+}
+export async function edit(
+  actor: User,
+  policy: Policy,
+  id: string,
+  input: UserEdit,
+  mode: 'edit' | 'delete' | 'profile' = 'edit',
+) {
+  const hash = input.newPassword ? await hashPassword(input.newPassword) : undefined;
+  return adminWrite(actor, mode === 'profile' ? null : policy, async (m, a) => {
+    const u = await m
+      .createQueryBuilder(User, 'u')
+      .innerJoinAndSelect('u.role', 'role')
+      .addSelect('u.tokenVersion')
+      .where({ id })
+      .setLock('pessimistic_write')
+      .getOne();
+    if (!u) throw new ApiError(404, 'User not found');
+    if (mode === 'profile') {
+      if (
+        id !== actor.id ||
+        Object.keys(input).some((k) => !['firstName', 'lastName', 'mobileNumber'].includes(k))
+      )
+        deny();
+    } else if (!a.isSuperAdmin) {
+      if (actor.id === id || !(await canManage(m, a, u.role))) deny();
+      const links = await m.findBy(UserProject, { userId: id });
+      if (links.some((l) => !a.projects.some((p) => p.id === l.projectId))) deny();
+    }
+    if (hash && id === actor.id) deny();
+    const wasSuper = isSuper(u.role);
+    const role = input.roleId ? await roleFor(m, a, input.roleId) : u.role;
+    const remove = mode === 'delete';
+    const active = remove ? false : (input.isActive ?? u.isActive);
+    if (isSuper(u.role) && u.isActive && (!active || !isSuper(role))) {
+      const count = await m.countBy(User, { role: { systemKey: SYSTEM }, isActive: true });
+      if (count <= 1) throw new ApiError(409, 'Keep at least one active administrator');
+    }
+    const email = input.email ?? u.email;
+    if (remove || hash || email !== u.email || role.id !== u.role.id || active !== u.isActive) {
+      u.tokenVersion++;
+      await invalidate(m, id);
+    }
+    if (hash) u.password = hash;
+    Object.assign(u, names(input, u), { email, role, isActive: active, updatedBy: actor.id });
+    if (input.mobileNumber !== undefined) Object.assign(u, { mobileNumber: input.mobileNumber });
+    if (remove || (isSuper(role) && !wasSuper)) await m.delete(UserProject, { userId: id });
+    if (remove) u.deletedAt = new Date();
+    if (input.projectIds) {
+      if (isSuper(role)) deny();
+      const result = await replaceProjects(m, a, id, input.projectIds);
+      await m.update(User, id, { updatedBy: actor.id });
+      return result;
+    }
+    await m.save(u);
+    if (remove || hash) return null;
+    return mode === 'profile' ? profile(await resolveAccess(u, m)) : publicUser(u);
   });
-  return find(id);
-}
-export async function list(q: UserQuery) {
-  const configured = q.limit ?? Number(await getSetting('DEFAULT_PAGE_SIZE'));
-  const limit =
-    Number.isInteger(configured) && configured >= 1 && configured <= 100 ? configured : PAGE_SIZE;
-  const [data, total] = await users.list(q, limit);
-  return { data, pagination: paginate(q.page, limit, total) };
 }

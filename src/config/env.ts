@@ -23,17 +23,44 @@ export const { APP_ENV } = validate(
 const file = read('env/.env.' + APP_ENV);
 const port = z.coerce.number().int().min(1).max(65535);
 const required = z.string().trim().min(1);
-export const db = validate(
-  z.object({
-    DB_HOST: required,
-    DB_PORT: port,
-    DB_USERNAME: required,
-    DB_PASSWORD: z.string().min(1),
-    DB_NAME: required,
-    DB_SSL: z.enum(['true', 'false']).transform((v) => v === 'true'),
-  }),
-  file,
-);
+const flag = z.enum(['true', 'false']).transform((v) => v === 'true');
+export const local =
+  APP_ENV === 'local'
+    ? validate(
+        z.object({
+          LOCAL_DB_HOST: required,
+          LOCAL_DB_PORT: port,
+          LOCAL_DB_INSTANCE: z.literal('').optional(),
+          LOCAL_DB_USERNAME: required,
+          LOCAL_DB_PASSWORD: z.string().min(1),
+          LOCAL_DB_NAME: required,
+          LOCAL_DB_ENCRYPT: flag,
+          LOCAL_DB_TRUST_SERVER_CERTIFICATE: flag,
+          LOCAL_DB_SYNCHRONIZE: flag,
+        }),
+        file,
+      )
+    : null;
+export const db = local
+  ? {
+      DB_HOST: local.LOCAL_DB_HOST,
+      DB_PORT: local.LOCAL_DB_PORT,
+      DB_USERNAME: local.LOCAL_DB_USERNAME,
+      DB_PASSWORD: local.LOCAL_DB_PASSWORD,
+      DB_NAME: local.LOCAL_DB_NAME,
+      DB_SSL: false,
+    }
+  : validate(
+      z.object({
+        DB_HOST: required,
+        DB_PORT: port,
+        DB_USERNAME: required,
+        DB_PASSWORD: z.string().min(1),
+        DB_NAME: required,
+        DB_SSL: z.enum(['true', 'false']).transform((v) => v === 'true'),
+      }),
+      file,
+    );
 export function appConfig() {
   return validate(
     z.object({
@@ -69,7 +96,7 @@ export function mailConfig() {
 export function adminConfig() {
   return validate(
     z.object({
-      ADMIN_EMAIL: z.email().toLowerCase(),
+      ADMIN_EMAIL: z.email().max(254).toLowerCase(),
       ADMIN_NAME: required.max(100),
       ADMIN_PASSWORD: z
         .string()

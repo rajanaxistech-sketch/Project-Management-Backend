@@ -1,49 +1,18 @@
 # Project Management API
 
-This Express 5 service handles authentication, user administration, role
-lookups and health checks. Projects, tasks and invitations are future modules.
-The invitation email template is ready for use.
+Phase 1 covers authentication, Settings Master roles and users, and project membership. All HTTP routes use `/api/v1`. The [implementation plan](IMPLEMENTATION_PLAN.md) contains the ER diagram and full route table in sections 6 and 12.
 
-## 1. Local setup
+## 1. Install and run locally
 
-Use Node.js 24, npm and PostgreSQL 14 or later. Run npm commands from the
-backend root. Ensure PostgreSQL is running. On Windows, add your installed
-PostgreSQL bin directory to PATH for this PowerShell session if needed.
-
-```powershell
-$env:Path += ";C:\Program Files\PostgreSQL\18\bin"
-psql -U postgres -d postgres
-```
-
-On Ubuntu, use `sudo -u postgres psql`. For a new local installation,
-create a dedicated role and database in psql. The password prompt keeps
-credentials out of SQL history.
-
-```sql
-CREATE ROLE pms_local LOGIN;
-\password pms_local
-CREATE DATABASE project_management_local OWNER pms_local;
-\q
-```
-
-Install dependencies. This workspace already has the configuration files.
-After a fresh clone, create only the missing files using these commands.
+Use Node.js 24 (minimum 22.13), npm and a running SQL Server with TCP enabled. Run from the backend root. Provision an empty database named `Project_Management_System` and a local SQL login permitted to create tables and indexes. Keep credentials private. For a fresh checkout, create the missing files without overwriting existing settings.
 
 ```sh
-npm install
-node -e "const f=require('fs');for(const p of ['.env','env/.env.local'])if(!f.existsSync(p))f.copyFileSync(p+'.example',p)"
+npm ci
+node -e "const fs=require('fs');for(const p of ['.env','env/.env.local'])if(!fs.existsSync(p))fs.copyFileSync(p+'.example',p)"
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-1. Set `APP_ENV=local` in the root `.env`.
-2. Edit `env/.env.local`. Set `DB_USERNAME=pms_local` and the database
-   password you just chose. Use the generated random value for JWT_SECRET.
-3. Choose ADMIN_EMAIL and ADMIN_PASSWORD for the first login. Passwords
-   require at least 12 characters and at most 72 UTF-8 bytes. Quote values
-   containing # in dotenv files. Use separate credentials for each purpose.
-4. Configure SMTP for email or leave all local mail credentials blank.
-5. Run the following commands in order. After the initial seed, remove
-   ADMIN_PASSWORD from the file and store it in a password manager.
+Set `APP_ENV=local` in `.env`. Fill `env/.env.local` using the keys below. Use a fresh random value for JWT_SECRET and a separate password for the first Super Admin. Quote dotenv values containing #. Real environment files are ignored by Git.
 
 ```sh
 npm run database
@@ -51,219 +20,69 @@ npm run seeders
 npm run dev
 ```
 
-Open http://127.0.0.1:5000/api/v1/health and expect HTTP 200 and a
-connected database. Login uses the seeded email and password.
+Check `GET http://127.0.0.1:5000/api/v1/health`. Stop the dev server before starting the compiled API.
+
+```sh
+npm run build
+npm start
+```
 
 ## 2. Configuration
 
-The root file contains just one selector. Switch it and restart the API.
-The database and seeder commands read it on every run.
+The root selector chooses exactly one file on startup and each CLI invocation. Restart after changes. Missing or invalid profiles fail closed.
 
-```text
-APP_ENV=local    -> env/.env.local
-APP_ENV=stage    -> env/.env.stage
-```
+| File | Variables and meaning |
+|---|---|
+| env/.env.local | LOCAL_DB_HOST=localhost, LOCAL_DB_PORT=1433, LOCAL_DB_USERNAME, LOCAL_DB_PASSWORD, LOCAL_DB_NAME=Project_Management_System. Use a fixed TCP port and leave LOCAL_DB_INSTANCE commented. |
+| env/.env.local | LOCAL_DB_ENCRYPT=false and LOCAL_DB_TRUST_SERVER_CERTIFICATE=true are for this local development instance. LOCAL_DB_SYNCHRONIZE=true enables explicit local synchronization. Flags must be true or false. |
+| env/.env.stage | PostgreSQL DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD, DB_NAME and DB_SSL. Use verified TLS for remote hosts. Provide NODE_EXTRA_CA_CERTS if needed. |
+| Both | PORT, APP_URL, FRONTEND_URL, JWT_SECRET (at least 32 characters), JWT_EXPIRES_IN (positive integer with s, m, h or d). FRONTEND_URL supplies CORS origin and login and recovery links. |
+| Both | ADMIN_EMAIL, ADMIN_NAME and ADMIN_PASSWORD bootstrap the first active Super Admin. New passwords require at least 12 characters and at most 72 UTF-8 bytes. Store the bootstrap password securely and remove it from the profile after initial use. |
+| Both | SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and EMAIL_FROM. Stage requires mail. Blank local settings skip welcome mail and cause forgot-password to return 503. |
 
-The loader reads the selected file directly. Unknown or missing selectors
-and missing files stop execution. A staging error never selects local
-credentials. Copy the relevant example when provisioning a new environment.
-Only example files with empty secrets belong in Git.
+## 3. Schema and seed data
 
-- PORT sets the loopback listener. APP_URL is the public API origin.
-  FRONTEND_URL controls CORS and the login and reset link origins.
-- DB_HOST, DB_PORT, DB_USERNAME, DB_PASSWORD and DB_NAME identify the
-  PostgreSQL target. DB_SSL=true verifies the certificate and hostname.
-  Set NODE_EXTRA_CA_CERTS to a trusted CA file if your provider requires it.
-- JWT_SECRET needs at least 32 characters. JWT_EXPIRES_IN accepts an integer
-  with s, m, h or d. The default is 1d. Rotating the secret ends sessions.
-- SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and EMAIL_FROM configure
-  Nodemailer. Use implicit TLS on 465 or STARTTLS on 587. Stage requires
-  mail settings to start. With local mail disabled, welcome mail is skipped
-  and forgot-password returns 503.
-- ADMIN_NAME, ADMIN_EMAIL and ADMIN_PASSWORD are used to create the first
-  active administrator. Database migration needs only database settings.
+- `npm run database` is the only setup command for the schema. Server startup and build never migrate, synchronize or seed. Local synchronization is limited to loopback. The CLI checks the schema diff before applying it and rejects destructive operations. Back up any populated database first.
+- For local migration mode, start with a separate empty database and set LOCAL_DB_SYNCHRONIZE=false. SQL Server migrations live under `src/database/migrations/mssql`. Generate changes against a local migration baseline using `npm run migration:generate -- ChangeName` and review the SQL. Synchronization leaves no migration history. Do not switch an existing synchronized database directly to migration mode.
+- Stage runs only the PostgreSQL migrations directly under `src/database/migrations`. Verify each migration and its rollback on an isolated PostgreSQL copy before deployment. Check for duplicate normalized names/emails and oversized historical values. Back up before applying the schema. The upgrade preserves IDs, existing account roles, display names, settings and hashes. It leaves ADMIN as an ordinary role. Choose a **new, unused** bootstrap email before the first upgrade, then explicitly review previous administrators and assign access. Existing ADMIN users do not automatically gain access to every project.
+- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates three menu nodes, fourteen actions, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
+- Source checkouts use ts-node. Compiled releases use dist and the same CLI wrapper. Review both drivers when changing a mapped column or SQL expression.
 
-## 3. Commands
+## 4. Authentication and authorization
 
-```text
-npm install                        Install dependencies
-npm ci                             Reproduce the lockfile
-npm run dev                        Watch TypeScript and templates with Nodemon
-npm run typecheck                  Check strict TypeScript without emitting
-npm run lint                       Check source, scripts and tests
-npm run format                     Format source, scripts and tests
-npm test                           Run Node tests (integration is opt-in)
-npm run build                      Clean dist, compile and copy templates
-npm start                          Run dist/server.js
-npm run database                   Apply pending migrations
-npm run seeders                    Insert missing defaults
-npm run migration:generate -- Name Generate a local migration for review
-```
+POST `/auth/login` with email and password. Read `data.token` and send `Authorization: Bearer <token>`. Login returns `data.user` and GET `/auth/me` returns that profile directly in data. Both include role, isSuperAdmin, permissions, menus and projects. PATCH `/auth/me` accepts firstName, lastName and mobileNumber. Only account administrators can change login email.
 
-## 4. Database changes
+The server verifies HS256, expiry, identity and token version, then loads the live role, grants and projects. Removing permissions or project membership takes effect on the next request. Inactive or deleted accounts and roles cannot sign in. Role suspension, account status, email and role changes revoke sessions. POST `/auth/logout` revokes all sessions. PATCH `/auth/change-password` verifies currentPassword and sets newPassword. Administrative reset is a separate PATCH to `/settings/users/:id/reset-password` with newPassword. Public forgot-password and reset-password retain hashed, one-use 30-minute recovery tokens. Authentication requests subject to throttling share 20 attempts per IP per 15 minutes.
 
-TypeORM uses UUID primary keys, time-zone-aware creation and update
-timestamps, unique emails and foreign keys. Each user has one role and
-may have multiple reset requests. Settings use unique keys.
+Each user has one global role. Business roles start with no permissions. Create a role under `/settings/roles`, then PUT its complete permissionKeys array to `/settings/roles/:id/permissions`. Empty arrays revoke all grants. Read `/settings/permissions` for available actions, `/settings/permissions/me` for effective keys and `/settings/permissions/menus` for non-empty branches. Permission checks apply at the route and again during locked writes. Delegates cannot edit their own role, grant unavailable privileges, manage superior accounts or change Super Admin. The last active Super Admin cannot be removed, disabled or demoted.
 
-Startup and builds never synchronize, migrate or seed. The database command
-runs pending migration files in a transaction and reports applied names.
-It never generates SQL from entity differences. Both CLI tasks disconnect
-when done. Source checkouts use ts-node. Compiled releases use dist.
+Super Admin has implicit access to all active projects. Only Super Admin can use GET `/settings/projects/dropdown` or PUT `/settings/users/:id/projects` with the complete projectIds array. Use [] to clear access. A user's projects are separate from role grants. GET `/me/projects` returns only accessible projects. Delegated user administration is limited to ordinary accounts whose memberships are within the caller's scope. New project-specific routes should validate projectId, apply projectAccess and scope database queries to that project.
 
-1. Apply existing migrations to an isolated local database.
-2. Change the entity and register it in src/database/data-source.ts.
-3. Run `npm run migration:generate -- AddProjectTable` locally. Generation
-   is blocked on stage. TypeORM reports no changes if the schema matches.
-4. Inspect up and down. Replace unintended drops with explicit renames,
-   backfills or staged changes. Review indexes and foreign keys. A migration
-   is executable code. Only ship reviewed files.
-5. Run `npm run database` twice locally. Check records and verify the second
-   run applies zero migrations. Commit the entity and migration together.
-6. Confirm the stage target and take a backup. Apply the same files on
-   stage. Restore the backup or prepare a corrective migration if necessary.
-   The initial down migration removes tables and is destructive.
+## 5. Postman workflow
 
-Run `npm run seeders` separately after migrations when defaults are needed.
-A transaction creates ADMIN, MANAGER and MEMBER, an administrator if none
-is active, APP_NAME and DEFAULT_PAGE_SIZE (10). Existing settings and
-passwords are preserved. A conflicting administrator email stops the seed.
-Seeders never create tables.
+Import [the collection](postman/collection.json) and the local or stage environment. Set baseUrl including /api/v1, email, password, memberEmail and memberPassword privately. Replace the stage placeholder before use. Never export filled secrets. Run individual requests in this order on disposable records.
 
-## 5. API and Postman
+1. Run Health, Login and Current User. Login saves accessToken and the compatibility token.
+2. Run Get Available Permissions and Create Role. Use a unique name. Creation saves roleId. Update Role Permissions sets the complete grant set.
+3. Run Get Project Dropdown to save projectId, then Create User to save userId. Assign Projects and Get User By ID verify membership. Run Get All Users after assignment or remove optional filters.
+4. Sign in as the new user to check menus and accessible projects. Sign back in as Super Admin before administrative requests. Test password changes, status and deletion last. Delete the user before deleting its role. Soft-deleted names and emails remain reserved.
+5. Compatibility contains the six previous Super Admin lookups and edits. Use a valid roleId. Recovery requests require SMTP and the emailed resetToken.
 
-Import postman/collection.json and either environment JSON file. Select the
-environment, confirm baseUrl (including /api/v1), and set email and password
-privately. Replace the staging placeholder URL. Run Health, Login and My
-profile. Login saves token. Protected requests inherit Bearer authentication.
+List routes accept page, limit (1–100), search, isActive, sortBy and sortOrder (ASC or DESC). Both accept name, createdAt and updatedAt sorting. Roles also accept userCount. Users add email sorting and roleId/projectId filters. Provide mobile numbers with a leading + and 8–15 digits. Success returns success, message, data and pagination where applicable. Errors return success=false and message, with field errors on validation. Expect 400 for malformed requests, 401 for invalid sessions, 403 for denied actions, 404 for missing records and 409 for conflicts.
 
-Run List roles to capture the MEMBER roleId. Set memberEmail and
-memberPassword, then Create user to capture userId. Test updates on a
-disposable member. Password changes, resets and logout revoke all sessions.
-Use newPassword and the emailed resetToken for recovery. Run these requests
-individually. Never export populated credentials or access tokens.
+## 6. Extending the API
 
-```text
-Method  Path                     Access
-GET     /health                  Public
-POST    /auth/login              Public
-POST    /auth/forgot-password    Public
-POST    /auth/reset-password     Public
-GET     /auth/me                 Signed in
-PATCH   /auth/change-password    Signed in
-POST    /auth/logout             Signed in
-GET     /roles                   ADMIN
-GET     /users                   ADMIN
-POST    /users                   ADMIN
-GET     /users/:id               ADMIN
-PATCH   /users/:id               ADMIN
-PATCH   /users/:id/status        ADMIN
-```
+Register new menu keys and actions in `src/constants/permissions.ts`, seed the catalog explicitly and attach a policy to each protected route. Keep Zod schemas in validators, response handling in controllers, rules in services and database queries in repositories. Register entities in the data source. Extend both migration paths, tests and Postman. Keep business roles and project names in seed data. The existing invitation template remains available for future use.
 
-Admins create accounts. Deactivate with `{"isActive":false}`. The last
-active admin cannot be demoted or disabled. Role, email and status changes
-invalidate sessions. Every protected request checks current account state.
+## 7. Verification
 
-Example list request and response structure
-
-```http
-GET /api/v1/users?page=1&limit=10&role=MEMBER&isActive=true
-Authorization: Bearer {{token}}
-```
-
-```json
-{
-  "success": true,
-  "message": "Users",
-  "data": [],
-  "pagination": {"page": 1, "limit": 10, "total": 0, "totalPages": 0}
-}
-```
-
-Use search for name or email. Limit is 1–100. Sort by name, email,
-createdAt or updatedAt with sortBy and sortOrder (ASC or DESC).
-Errors include success=false and message. Validation adds an errors array
-with field and message. Authentication routes share a per-process limit
-of 20 attempts per IP per 15 minutes.
-
-## 6. Architecture and extensions
-
-```text
-src/
-  app.ts, server.ts      Express composition and connection lifecycle
-  config/                dotenv, Zod and SMTP settings
-  routes/                Endpoints under /api/v1
-  middlewares/           Authentication, roles, limits and errors
-  validators/            Strict body, path and query schemas
-  controllers/           Validated input and response formatting
-  services/              Business rules and mail
-  repositories/          TypeORM queries and transactions
-  entities/              PostgreSQL mappings
-  database/              Data source, migrations and seeders
-  interfaces/, enums/    Shared types and role names
-  constants/, utils/     Messages, pagination, JWT and bcrypt
-  templates/email/       Handlebars layout, partials and messages
-env/                     Profile files and examples
-postman/                 Requests and environments
-scripts/                 Build and CLI entry points
-tests/                   Node test suites
-dist/                    Generated JavaScript and email assets
-```
-
-A request flows through a route, middleware, controller, service and
-repository to TypeORM and PostgreSQL. For a future project list endpoint,
-use the users module as a working example.
-
-1. Extend Base in entities/project.entity.ts and register Project with the
-   data source. Generate and review a migration as described above.
-2. In repositories/project.repository.ts use
-   `source.getRepository(Project)` and bind query parameters.
-3. Define a strict Zod query schema. Apply membership rules in the service.
-4. Read res.locals.query in the controller and call the shared ok helper.
-   Throw ApiError for an expected failure.
-5. Register GET /projects with auth and validate(schema, 'query'). Mount
-   the router in routes/index.ts. Add Postman examples and access tests.
-
-### Email example
-
-```ts
-await sendEmail({
-  to: user.email,
-  subject: 'Project invitation',
-  template: 'project-invitation',
-  context: { inviter, projectName, invitationUrl },
-  attachments: [{ filename: 'overview.txt', content: Buffer.from(summary) }]
-})
-```
-
-Use trusted application URLs and buffer attachments. The layout wraps
-escaped template fields with shared header and footer partials. Include
-new names in interfaces/email.interface.ts. The frontend handles /login
-and /reset-password?token=... and submits token and newPassword to the API.
-Reset links expire after 30 minutes. Only token hashes are stored.
-Mail runs in process. Delivery errors are logged and there is no retry queue.
-
-## 7. Tests and build
-
-Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`.
-The build replaces dist and copies the full template tree. Start from the
-backend root so the selector and profiles resolve correctly.
-
-For the optional PostgreSQL integration test use a disposable checkout.
-Set APP_ENV=local and point its local profile to a fresh database on
-127.0.0.1 with a name ending in _test. Set test-only credentials including
-the administrator password. Use exactly one active administrator. Run
-database, seeders and build first. The test creates a temporary member,
-revokes admin sessions and captures mail in memory.
+Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`. The build replaces dist and copies templates. The database lifecycle suite is opt-in and changes records and sessions. Use a dedicated checkout or test profile directory with its own .env and env/.env.local, APP_ENV=local, LOCAL_DB_HOST=127.0.0.1, LOCAL_DB_NAME ending in _test, one freshly seeded Super Admin and test-only credentials. Run the database and seeder commands against that isolated profile before testing. Never point the lifecycle suite at a shared database. The test captures mail in memory.
 
 ```powershell
 $env:PMS_TEST_DIR = (Get-Location).Path
 npm test
 Remove-Item Env:PMS_TEST_DIR
 ```
-
-On Linux use `PMS_TEST_DIR="$PWD" npm test`. Without the variable the
-integration test is skipped. Never use a shared database for this test.
 
 ## 8. Ubuntu VPS deployment
 

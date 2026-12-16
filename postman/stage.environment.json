@@ -61,6 +61,18 @@
       "value": "",
       "enabled": true,
       "type": "secret"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "projectId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
     }
   ]
 }

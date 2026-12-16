@@ -9,26 +9,29 @@ import { RESET_MINUTES } from '../constants/app.constants';
 import { sendEmail } from './email.service';
 import { appConfig } from '../config/env';
 import { transport } from '../config/mail';
+import { publicUser } from '../utils/profile';
+import { Access } from '../interfaces/access.interface';
+import { menus, resolveAccess } from './access.service';
 import { User } from '../entities/user.entity';
-export function profile({
-  id,
-  name,
-  email,
-  role,
-  isActive,
-  createdAt,
-  updatedAt,
-  lastLoginAt,
-}: User) {
-  return { id, name, email, role, isActive, createdAt, updatedAt, lastLoginAt };
+export function profile(a: Access) {
+  return {
+    ...publicUser(a.account),
+    isSuperAdmin: a.isSuperAdmin,
+    projects: a.projects,
+    permissions: a.permissions,
+    menus: menus(a),
+  };
 }
 export async function login(email: string, password: string) {
   const user = await users.byEmail(email);
-  if (!user?.isActive || !(await verifyPassword(password, user.password)))
+  if (!user?.isActive || !user.role?.isActive || !(await verifyPassword(password, user.password)))
     throw new ApiError(401, 'Invalid email or password');
   user.lastLoginAt = new Date();
   await users.login(user.id, user.lastLoginAt);
-  return { token: sign({ sub: user.id, version: user.tokenVersion }), user: profile(user) };
+  return {
+    token: sign({ sub: user.id, version: user.tokenVersion }),
+    user: profile(await resolveAccess(user)),
+  };
 }
 export async function authenticate(token: string) {
   let claims;
@@ -58,7 +61,7 @@ export function requestRecovery(email: string) {
 }
 async function forgot(email: string) {
   const user = await users.byEmail(email);
-  if (!user?.isActive) return;
+  if (!user?.isActive || !user.role?.isActive) return;
   const token = randomToken();
   const resetUrl = new URL('/reset-password', appConfig().FRONTEND_URL);
   resetUrl.searchParams.set('token', token);

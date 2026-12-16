@@ -6,7 +6,10 @@ export async function run(action: () => Promise<void>) {
     await source.initialize();
     await action();
   } catch (e) {
-    console.error('Database command failed:', e instanceof Error ? e.message : 'Unknown error');
+    console.error(
+      'Database command failed:',
+      e instanceof Error ? e.message.replaceAll(db.DB_PASSWORD, '[redacted]') : 'Unknown error',
+    );
     process.exitCode = 1;
   } finally {
     if (source.isInitialized) {

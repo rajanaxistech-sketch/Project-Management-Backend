@@ -3,15 +3,15 @@ const assert = require('node:assert/strict');
 const { randomBytes } = require('node:crypto');
 const { readFileSync } = require('node:fs');
 const { parse } = require('dotenv');
-const path = require('node:path');
+const paths = require('node:path');
 const dir = process.env.PMS_TEST_DIR;
 
-test('PostgreSQL account lifecycle and mail rendering', { skip: !dir }, async (t) => {
+test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t) => {
   const root = process.cwd();
-  const config = parse(readFileSync(path.join(dir, 'env/.env.local')));
-  assert.equal(parse(readFileSync(path.join(dir, '.env'))).APP_ENV, 'local');
-  assert.equal(config.DB_HOST, '127.0.0.1');
-  assert.match(config.DB_NAME, /_test$/);
+  const config = parse(readFileSync(paths.join(dir, 'env/.env.local')));
+  assert.equal(parse(readFileSync(paths.join(dir, '.env'))).APP_ENV, 'local');
+  assert.equal(config.LOCAL_DB_HOST, '127.0.0.1');
+  assert.match(config.LOCAL_DB_NAME, /_test$/);
   assert.ok(config.ADMIN_PASSWORD);
   process.chdir(dir);
   t.after(() => process.chdir(root));
@@ -67,7 +67,7 @@ test('PostgreSQL account lifecycle and mail rendering', { skip: !dir }, async (t
   });
   assert.ok(sent[0].html.includes('Join Demo'));
   assert.equal(sent[0].attachments[0].filename, 'demo.txt');
-  const admin = await login(config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
+  let admin = await login(config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
   const me = (await api('GET', 'auth/me', 200, admin)).data;
   assert.equal(me.tokenVersion, undefined);
   await api('PATCH', 'users/' + me.id + '/status', 409, admin, { isActive: false });
@@ -120,6 +120,169 @@ test('PostgreSQL account lifecycle and mail rendering', { skip: !dir }, async (t
   const third = await login(email, password);
   await api('PATCH', route + '/status', 200, admin, { isActive: false });
   await api('GET', 'auth/me', 401, third);
+  await t.test('Settings, scoped projects and live grants', async () => {
+    const roles = 'settings/roles',
+      users = 'settings/users';
+    const get = async (path, token = admin, status = 200) =>
+      (await api('GET', path, status, token)).data;
+    const patch = (path, body, status = 200, token = admin) =>
+      api('PATCH', path, status, token, body);
+    const put = (path, body, status = 200, token = admin) => api('PUT', path, status, token, body);
+    const name = 'Audit ' + random();
+    const { data: r } = await api('POST', roles, 201, admin, { name });
+    const role = roles + '/' + r.id;
+    await api('POST', roles, 409, admin, { name: ' ' + name.toUpperCase() + ' ' });
+    await patch(role, { description: 'Reports' });
+    await patch(roles + '/' + me.role.id + '/status', { isActive: false }, 403);
+    await api('DELETE', roles + '/' + me.role.id, 403, admin);
+    await api('DELETE', users + '/' + me.id, 409, admin);
+    await put(users + '/' + me.id + '/role', { roleId: r.id }, 409);
+    await get(roles + '/dropdown');
+    await get('settings/permissions');
+    const projects = await get('settings/projects/dropdown');
+    assert.equal(projects.length, 2);
+    const ids = projects.map((p) => p.id);
+    const body = {
+      firstName: 'Test',
+      lastName: 'Reviewer',
+      mobileNumber: '+919876543210',
+      email: random() + '@example.com',
+      password: random(),
+      roleId: r.id,
+      projectIds: ids,
+    };
+    await api('POST', users, 400, admin, { ...body, projectIds: [crypto.randomUUID()] });
+    const { data: user } = await api('POST', users, 201, admin, body);
+    const path = users + '/' + user.id;
+    const account = () => login(body.email, body.password);
+    await api('POST', users, 409, admin, { ...body, email: body.email.toUpperCase() });
+    await api('DELETE', role, 409, admin);
+    assert.equal((await get(role)).userCount, 1);
+    assert.equal(
+      (await get(roles + '?sortBy=userCount&search=' + encodeURIComponent(name)))[0].userCount,
+      1,
+    );
+    assert.equal(
+      (await get(users + '?limit=1&isActive=true&roleId=' + r.id + '&projectId=' + ids[0]))[0].id,
+      user.id,
+    );
+    await patch(path, { firstName: 'Changed' });
+    await get(users + '/dropdown');
+    const token = await account();
+    await get(roles, token, 403);
+    await get('settings/projects/dropdown', token, 403);
+    await patch('auth/me', { roleId: me.role.id }, 400, token);
+    await patch('auth/me', { mobileNumber: null }, 200, token);
+    assert.equal((await get('me/projects', token)).length, 2);
+    await put(path + '/projects', { projectIds: [ids[0]] });
+    assert.deepEqual(
+      (await get('me/projects', token)).map((p) => p.id),
+      [ids[0]],
+    );
+    await put(path + '/projects', { projectIds: [] }, 403, token);
+    await put(role + '/permissions', { permissionKeys: ['settings.users.assign_project'] }, 403);
+    const permissionKeys = [
+      'settings.roles.view',
+      'settings.users.view',
+      'settings.roles.manage_permissions',
+      'settings.users.assign_role',
+    ];
+    await put(role + '/permissions', { permissionKeys });
+
+    const { execFile } = require('node:child_process');
+    const seed = () =>
+      require('node:util').promisify(execFile)(
+        process.execPath,
+        [paths.resolve(__dirname, '../dist/database/seeders/index.js')],
+        { cwd: process.cwd(), windowsHide: true },
+      );
+    for (const result of await Promise.all([seed(), seed()])) {
+      assert.match(
+        result.stdout,
+        /roles: 0, catalog: 0, projects: 0, administrators: 0, settings: 0/,
+      );
+    }
+    assert.equal((await get(role + '/permissions')).length, 4);
+    const target = (await api('POST', roles, 201, admin, { name: 'Peer ' + random() })).data;
+    await put(
+      roles + '/' + target.id + '/permissions',
+      { permissionKeys: ['settings.roles.delete'] },
+      403,
+      token,
+    );
+    await api('DELETE', roles + '/' + target.id, 200, admin);
+    await put('settings/users/' + createdId + '/role', { roleId: me.role.id }, 403, token);
+    await put('settings/users/' + createdId + '/projects', { projectIds: [ids[1]] });
+    await get('settings/users/' + createdId, token, 404);
+    await put('settings/users/' + createdId + '/role', { roleId: r.id }, 403, token);
+    await put('settings/users/' + createdId + '/projects', { projectIds: [] });
+    await put('settings/users/' + createdId + '/role', { roleId: r.id });
+    await put('settings/users/' + createdId + '/role', { roleId });
+
+    assert.equal((await get('settings/permissions/menus', token))[0].children.length, 2);
+    await get(roles, token);
+    await get(users + '?projectId=' + ids[1], token, 403);
+    await get(users + '?projectId=' + ids[0], token);
+    await put(role + '/permissions', { permissionKeys: [] }, 403, token);
+    await put(path + '/role', { roleId: me.role.id }, 403, token);
+    await put(role + '/permissions', { permissionKeys: [] });
+    await get(roles, token, 403);
+    assert.deepEqual(await get('settings/permissions/me', token), []);
+    assert.deepEqual(await get('settings/permissions/menus', token), []);
+    await put(path + '/projects', { projectIds: [] });
+    assert.deepEqual(await get('me/projects', token), []);
+    await patch(role + '/status', { isActive: false });
+    await get('auth/me', token, 401);
+    await put(path + '/role', { roleId: r.id }, 400);
+    await patch(role + '/status', { isActive: true });
+    await get('auth/me', token, 401);
+    const before = await account();
+    await patch(path + '/status', { isActive: false });
+    await get('auth/me', before, 401);
+    await patch(path + '/status', { isActive: true });
+    const resetSession = await account();
+    body.password = random();
+    await patch(path + '/reset-password', { newPassword: body.password });
+    await get('auth/me', resetSession, 401);
+    const finalSession = await account();
+    await api('DELETE', path, 200, admin);
+    await get('auth/me', finalSession, 401);
+    await get(path, admin, 404);
+    await api('DELETE', role, 200, admin);
+    await get(role, admin, 404);
+  });
+  await t.test('concurrent requests cannot deactivate both administrators', async () => {
+    const extra = {
+      firstName: 'Temporary',
+      email: random() + '@example.com',
+      password: random(),
+      roleId: me.role.id,
+    };
+    const { data: other } = await api('POST', 'settings/users', 201, admin, extra);
+    const token = await login(extra.email, extra.password);
+    const accounts = [
+      { id: other.id, token },
+      { id: me.id, token: admin },
+    ];
+    const results = await Promise.all(
+      accounts.map(({ id, token }) =>
+        fetch(base + 'settings/users/' + id + '/status', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ isActive: false }),
+        }),
+      ),
+    );
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    const survivor = accounts[results.findIndex((r) => r.status === 409)];
+    if (survivor.id !== me.id) {
+      await api('PATCH', 'settings/users/' + me.id + '/status', 200, survivor.token, {
+        isActive: true,
+      });
+      admin = await login(config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
+    }
+    await api('DELETE', 'settings/users/' + other.id, 200, admin);
+  });
   await api('POST', 'auth/logout', 200, admin);
   await api('GET', 'auth/me', 401, admin);
 });

@@ -11,6 +11,6 @@ export function sign(session: Session) {
 }
 export function verify(token: string) {
   return z
-    .object({ sub: z.uuid(), version: z.number().int(), exp: z.number() })
+    .object({ sub: z.guid(), version: z.number().int(), exp: z.number() })
     .parse(jwt.verify(token, config.JWT_SECRET, { algorithms: ['HS256'] }));
 }

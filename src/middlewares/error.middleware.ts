@@ -17,7 +17,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   if (err instanceof ApiError) {
     status = err.status;
     message = err.message;
-  } else if (err instanceof QueryFailedError && err.driverError.code === '23505') {
+  } else if (
+    err instanceof QueryFailedError &&
+    (err.driverError.code === '23505' ||
+      [2601, 2627].includes(err.driverError.number ?? err.driverError.originalError?.info?.number))
+  ) {
     status = 409;
     message = 'Record already exists';
   } else if (err.type === 'entity.parse.failed') {

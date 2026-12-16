@@ -1,3 +1,5 @@
+import { edit } from '../controllers/user.controller';
+import { profile } from '../validators/user.validator';
 import { Router } from 'express';
 import { auth } from '../middlewares/auth.middleware';
 import { authLimit } from '../middlewares/rate-limit.middleware';
@@ -11,4 +13,5 @@ router.post('/logout', auth, c.logout);
 router.patch('/change-password', authLimit, auth, validate(v.change), c.change);
 router.post('/forgot-password', authLimit, validate(v.forgot), c.forgot);
 router.post('/reset-password', authLimit, validate(v.reset), c.reset);
+router.patch('/me', auth, validate(profile), edit('profile'));
 export default router;

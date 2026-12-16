@@ -8,7 +8,7 @@ export const login: RequestHandler = async (req, res) => {
   ok(res, 'Signed in', await service.login(email, password));
 };
 export const me: RequestHandler = (req, res) =>
-  ok(res, 'Your profile', service.profile(req.account!));
+  ok(res, 'Your profile', service.profile(req.access!));
 export const logout: RequestHandler = async (req, res) => {
   await service.logout(req.account!);
   ok(res, 'Signed out');

@@ -1,0 +1,40 @@
+import { User } from '../entities/user.entity';
+import { Role } from '../entities/role.entity';
+export function roleInfo({
+  id,
+  name,
+  description,
+  isActive,
+  isSystemRole,
+  createdAt,
+  updatedAt,
+}: Role) {
+  return { id, name, description, isActive, isSystemRole, createdAt, updatedAt };
+}
+export function publicUser({
+  id,
+  name,
+  firstName,
+  lastName,
+  mobileNumber,
+  email,
+  role,
+  isActive,
+  createdAt,
+  updatedAt,
+  lastLoginAt,
+}: User) {
+  return {
+    id,
+    name,
+    firstName,
+    lastName,
+    mobileNumber,
+    email,
+    role: roleInfo(role),
+    isActive,
+    createdAt,
+    updatedAt,
+    lastLoginAt,
+  };
+}

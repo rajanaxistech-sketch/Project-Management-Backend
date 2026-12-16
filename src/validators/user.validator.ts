@@ -1,28 +1,51 @@
 import { z } from 'zod';
-import { email, password } from './common.validator';
-import { RoleName } from '../enums/role.enum';
-const profile = z.strictObject({
-  name: z.string().trim().min(1).max(100),
-  email,
-  roleId: z.uuid(),
-});
-export const create = profile.extend({ password });
-export const edit = profile
-  .partial()
-  .refine((v) => Object.keys(v).length > 0, 'Provide a field to update');
+import { email, password, uuid, listFields, unique } from './common.validator';
+const name = z.string().trim().min(1).max(100);
 export const status = z.strictObject({ isActive: z.boolean() });
-export const list = z.strictObject({
-  page: z.coerce.number().int().positive().max(1000000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
-  search: z.string().trim().max(100).optional(),
-  role: z.enum(RoleName).optional(),
-  isActive: z
-    .enum(['true', 'false'])
-    .transform((s) => s === 'true')
-    .optional(),
-  sortBy: z.enum(['name', 'email', 'createdAt', 'updatedAt']).default('createdAt'),
-  sortOrder: z.enum(['ASC', 'DESC']).default('DESC'),
+export const role = z.strictObject({ roleId: uuid });
+export const projects = z.strictObject({
+  projectIds: z.array(uuid).max(1000).refine(unique, 'Duplicate project'),
 });
-export type UserQuery = z.infer<typeof list>;
-export type NewUser = z.infer<typeof create>;
-export type UserEdit = z.infer<typeof edit> & { isActive?: boolean };
+export const reset = z.strictObject({ newPassword: password });
+export const create = z.strictObject({ name, email, roleId: uuid, password });
+export const edit = create
+  .omit({ password: true })
+  .partial()
+  .refine((x) => Object.keys(x).length > 0, 'Provide a field to update');
+const details = z.strictObject({
+  firstName: name,
+  lastName: name.nullable().optional(),
+  mobileNumber: z
+    .string()
+    .regex(/^\+[1-9][0-9]{7,14}$/)
+    .nullable()
+    .optional(),
+});
+export const profile = details
+  .partial()
+  .refine((x) => Object.keys(x).length > 0, 'Provide a field to update');
+export const newAccount = details.extend({
+  email,
+  password,
+  roleId: uuid,
+  projectIds: projects.shape.projectIds.optional(),
+});
+export const update = details
+  .extend({ email })
+  .partial()
+  .refine((x) => Object.keys(x).length > 0, 'Provide a field to update');
+export const list = z.strictObject({
+  ...listFields,
+  roleId: uuid.optional(),
+  projectId: uuid.optional(),
+  sortBy: z.enum(['name', 'email', 'createdAt', 'updatedAt']).default('createdAt'),
+});
+export const legacyList = list.extend({ role: name.optional() });
+export type UserQuery = z.infer<typeof legacyList>;
+export type NewUser = z.infer<typeof newAccount> | z.infer<typeof create>;
+export type UserEdit = Partial<
+  z.infer<typeof newAccount> &
+    z.infer<typeof create> &
+    z.infer<typeof status> &
+    z.infer<typeof reset>
+>;

@@ -29,12 +29,33 @@ test('reset tokens are unique and stored as digests', () => {
   assert.notEqual(token, randomToken());
   assert.notEqual(token, digest(token));
 });
-test('Postman has 13 distinct requests and both profiles', () => {
-  const requests = require('../postman/collection.json').item.flatMap((f) => f.item);
-  assert.equal(new Set(requests.map((i) => i.request.method + i.request.url)).size, 13);
+test('Postman covers the approved endpoints and both profiles', () => {
+  const flatten = (items) => items.flatMap((i) => (i.item ? flatten(i.item) : [i]));
+  const requests = flatten(require('../postman/collection.json').item);
+  const paths = requests.map(
+    ({ request: r }) =>
+      r.method +
+      ' ' +
+      r.url
+        .split('?')[0]
+        .replace('{{baseUrl}}', '')
+        .replace(/{{(role|user)Id}}/g, ':id'),
+  );
+  const plan = fs.readFileSync(path.resolve('IMPLEMENTATION_PLAN.md'), 'utf8');
+  const expected = [...plan.matchAll(/^\| (GET|POST|PATCH|PUT|DELETE) \| (\S+) \|/gm)].map(
+    (m) => m[1] + ' ' + m[2],
+  );
+  assert.equal(expected.length, 38);
+  assert.deepEqual(paths.sort(), expected.sort());
+  for (const i of requests) {
+    assert.ok(i.request.description && i.response.length);
+    for (const r of i.response) JSON.parse(r.body);
+    new (require('node:vm').Script)(i.event[0].script.exec.join('\n'));
+  }
   for (const env of ['local', 'stage']) {
     const vars = require('../postman/' + env + '.environment.json').values;
-    assert.equal(vars.find((v) => v.key === 'token').value, '');
+    for (const key of ['token', 'accessToken', 'password', 'memberPassword'])
+      assert.equal(vars.find((v) => v.key === key).value, '');
   }
 });
 test('stage fails closed when missing, even with a local profile', (t) => {

@@ -11,7 +11,7 @@ const result = spawnSync(
     'ts-node/register',
     require.resolve('typeorm/cli.js'),
     'migration:generate',
-    'src/database/migrations/' + name,
+    'src/database/migrations/mssql/' + name,
     '-d',
     'src/database/data-source.ts',
   ],
