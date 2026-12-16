@@ -11,7 +11,7 @@ import { appConfig } from '../config/env';
 import { transport } from '../config/mail';
 import { publicUser } from '../utils/profile';
 import { Access } from '../interfaces/access.interface';
-import { menus, resolveAccess } from './access.service';
+import { deny, isSuper, menus, resolveAccess } from './access.service';
 import { User } from '../entities/user.entity';
 export function profile(a: Access) {
   return {
@@ -46,6 +46,7 @@ export async function authenticate(token: string) {
 }
 export const logout = (user: User) => users.logout(user.id);
 export async function change(user: User, current: string, next: string) {
+  if (isSuper(user.role)) deny();
   const updated = await resets.replace(user.id, await hashPassword(next), async (locked) => {
     if (
       locked.tokenVersion !== user.tokenVersion ||
@@ -61,7 +62,7 @@ export function requestRecovery(email: string) {
 }
 async function forgot(email: string) {
   const user = await users.byEmail(email);
-  if (!user?.isActive || !user.role?.isActive) return;
+  if (!user?.isActive || !user.role?.isActive || isSuper(user.role)) return;
   const token = randomToken();
   const resetUrl = new URL('/reset-password', appConfig().FRONTEND_URL);
   resetUrl.searchParams.set('token', token);
@@ -79,7 +80,8 @@ export async function reset(token: string, next: string) {
   const request = await resets.find(hash);
   const error = new ApiError(400, invalidReset);
   if (!request || request.usedAt || request.expiresAt <= new Date()) throw error;
-  const updated = await resets.replace(request.user.id, await hashPassword(next), async (_, m) => {
+  const updated = await resets.replace(request.user.id, await hashPassword(next), async (lockedUser, m) => {
+    if (isSuper(lockedUser.role)) deny();
     const locked = await readReset(m, hash);
     if (!locked || locked.usedAt || locked.expiresAt <= new Date()) throw error;
   });

@@ -36,6 +36,7 @@ export async function create(actor: User, policy: Policy, input: NewUser) {
   const password = await hashPassword(input.password);
   const result = await adminWrite(actor, policy, async (m, a) => {
     const role = await roleFor(m, a, input.roleId);
+    if (isSuper(role)) deny();
     const fields = names(input);
     const row = await m.insert(User, {
       ...fields,
@@ -117,6 +118,7 @@ export async function edit(
       .setLock('pessimistic_write')
       .getOne();
     if (!u) throw new ApiError(404, 'User not found');
+    if (isSuper(u.role)) deny();
     if (mode === 'profile') {
       if (
         id !== actor.id ||
@@ -131,6 +133,7 @@ export async function edit(
     if (hash && id === actor.id) deny();
     const wasSuper = isSuper(u.role);
     const role = input.roleId ? await roleFor(m, a, input.roleId) : u.role;
+    if (input.roleId && isSuper(role)) deny();
     const remove = mode === 'delete';
     const active = remove ? false : (input.isActive ?? u.isActive);
     if (isSuper(u.role) && u.isActive && (!active || !isSuper(role))) {

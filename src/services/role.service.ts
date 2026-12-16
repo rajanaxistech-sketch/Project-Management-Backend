@@ -15,7 +15,8 @@ export async function dropdown(a: Access) {
     where: { isActive: true },
     order: { name: 'ASC' },
   });
-  if (a.isSuperAdmin) return roles.map(({ id, name }) => ({ id, name }));
+  if (a.isSuperAdmin)
+    return roles.filter((r) => !r.isSystemRole).map(({ id, name }) => ({ id, name }));
   const links = await source.manager.find(RolePermission, { relations: { permission: true } });
   const blocked = new Set(
     links
