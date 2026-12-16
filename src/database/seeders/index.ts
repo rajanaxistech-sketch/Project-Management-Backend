@@ -17,5 +17,5 @@ void run(async () => {
       settings: await seedSettings(manager),
     };
   });
-  console.log('New records (existing records skipped)', created);
+  console.log('New records (menu metadata synchronized)', created);
 });

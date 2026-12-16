@@ -7,16 +7,29 @@ import { Role } from '../../entities/role.entity';
 export async function seedPermissions(m: EntityManager) {
   const role = await m.findOneByOrFail(Role, { systemKey: SYSTEM, isActive: true });
   let count = 0;
-  async function menu(key: string, label: string, sortOrder: number, parent?: MenuModule) {
+  async function menu(
+    item: Pick<MenuModule, 'key' | 'label' | 'icon' | 'routePath' | 'dataScope'>,
+    sortOrder: number,
+    parent?: MenuModule,
+  ) {
+    const { key, label, icon, routePath, dataScope } = item;
     const existing = await m.findOneBy(MenuModule, { key });
-    if (existing) return existing;
-    count++;
-    return m.save(MenuModule, { key, label, sortOrder, parent });
+    if (!existing) count++;
+    return m.save(MenuModule, {
+      ...existing,
+      key,
+      label,
+      icon,
+      routePath,
+      dataScope,
+      sortOrder,
+      parent,
+    });
   }
   for (const [i, root] of catalog.entries()) {
-    const parent = await menu(root.key, root.label, i);
+    const parent = await menu(root, i);
     for (const [j, child] of root.children.entries()) {
-      const module = await menu(child.key, child.label, j, parent);
+      const module = await menu(child, j, parent);
       for (const [sortOrder, action] of child.actions.entries()) {
         const key = child.key + '.' + action;
         let p = await m.findOneBy(Permission, { key });

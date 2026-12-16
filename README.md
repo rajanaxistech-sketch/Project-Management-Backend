@@ -1,6 +1,6 @@
 # Project Management API
 
-Phase 1 covers authentication, Settings Master roles and users, and project membership. All HTTP routes use `/api/v1`. The [implementation plan](IMPLEMENTATION_PLAN.md) contains the ER diagram and full route table in sections 6 and 12.
+Phase 1 covers authentication, Settings Master roles and users, and project membership. All HTTP routes use `/api/v1`. The [implementation plan](IMPLEMENTATION_PLAN.md) describes the navigation model and HTTP routes.
 
 ## 1. Install and run locally
 

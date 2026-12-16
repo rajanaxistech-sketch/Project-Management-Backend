@@ -40,18 +40,31 @@ export function authorize(a: Access, p: Policy) {
 }
 export function menus(a: Access, full = false) {
   type Action = { key: string; label: string; grantable?: boolean };
-  type Child = { key: string; label: string; actions: Action[] };
-  const roots = new Map<string, { key: string; label: string; children: Child[] }>();
+  type Child = Pick<
+    Access['catalog'][number]['module'],
+    'key' | 'label' | 'icon' | 'routePath' | 'dataScope'
+  > & { actions: Action[] };
+  const allowed = new Set(a.permissions);
+  const roots = new Map<string, { key: string; label: string; icon?: string; children: Child[] }>();
   for (const p of a.catalog) {
-    const granted = a.permissions.includes(p.key);
-    if (!full && !granted) continue;
+    const granted = allowed.has(p.key);
+
     const c = p.module,
       r = c.parent!;
-    if (!roots.has(r.key)) roots.set(r.key, { key: r.key, label: r.label, children: [] });
+    if (!full && (!granted || !allowed.has(c.key + '.view'))) continue;
+    if (!roots.has(r.key))
+      roots.set(r.key, { key: r.key, label: r.label, icon: r.icon, children: [] });
     const root = roots.get(r.key)!;
     let child = root.children.find((x) => x.key === c.key);
     if (!child) {
-      child = { key: c.key, label: c.label, actions: [] };
+      child = {
+        key: c.key,
+        label: c.label,
+        icon: c.icon,
+        routePath: c.routePath,
+        dataScope: c.dataScope,
+        actions: [],
+      };
       root.children.push(child);
     }
     child.actions.push({

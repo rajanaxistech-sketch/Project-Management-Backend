@@ -20,5 +20,59 @@ test('strict profile and assignment boundaries', () => {
   assert.equal(roles.create.safeParse({ name: 'Admin', isSystemRole: true }).success, false);
   assert.equal(roles.create.parse({ name: ' Reviewer ' }).name, 'Reviewer');
   assert.equal(roles.permissions.safeParse({ permissionKeys: ['a', 'a'] }).success, false);
-  assert.equal(registered.size, 14);
+});
+test('menu order, scope, action filtering and permission matrix', () => {
+  const { catalog } = require('../src/constants/permissions');
+  const { menus } = require('../src/services/access.service');
+  const rows = catalog.flatMap((parent) =>
+    parent.children.flatMap((child) =>
+      child.actions.map((action) => ({
+        key: child.key + '.' + action,
+        label: action,
+        module: { ...child, parent },
+      })),
+    ),
+  );
+  const access = { catalog: rows, permissions: [...registered] };
+  assert.equal(registered.size, 54);
+  const groups = menus(access);
+  assert.deepEqual(
+    groups.map((g) => g.label),
+    ['Project Management', 'Settings Master'],
+  );
+  assert.deepEqual(
+    groups[1].children.map((c) => c.label),
+    ['Role Management', 'User Management', 'Project Master', 'Password Category Master'],
+  );
+  assert.deepEqual(
+    groups[0].children.map((c) => c.label),
+    [
+      'Password Management',
+      'Content Calendar',
+      'Action Tracker',
+      'Task Management',
+      'Document Library',
+    ],
+  );
+  const children = groups.flatMap((g) => g.children);
+  assert.equal(new Set(children.map((c) => c.routePath)).size, 9);
+  for (const [i, c] of children.entries()) {
+    assert.equal(c.dataScope, i < 5 ? 'PROJECT' : 'GLOBAL');
+    assert.ok(c.icon);
+    assert.ok(c.actions.some((a) => a.key === c.key + '.view'));
+  }
+  access.permissions = ['settings.users.edit', 'project.tasks.view'];
+  const limited = menus(access);
+  assert.equal(limited.length, 1);
+  assert.deepEqual(
+    limited[0].children.map((c) => c.routePath),
+    ['/project/tasks'],
+  );
+  assert.deepEqual(
+    limited[0].children[0].actions.map((a) => a.key),
+    ['project.tasks.view'],
+  );
+  access.permissions = ['settings.users.edit'];
+  assert.deepEqual(menus(access), []);
+  assert.equal(menus(access, true).flatMap((g) => g.children).length, 9);
 });
