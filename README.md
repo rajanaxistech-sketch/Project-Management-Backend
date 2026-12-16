@@ -1,6 +1,6 @@
 # Project Management API
 
-Phase 1 covers authentication, Settings Master roles and users, and project membership. All HTTP routes use `/api/v1`. The [implementation plan](IMPLEMENTATION_PLAN.md) describes the navigation model and HTTP routes.
+Phase 1 covers authentication, Settings Master roles, users, Project Master and project membership. All HTTP routes use `/api/v1`. The [implementation plan](IMPLEMENTATION_PLAN.md) describes the navigation model and HTTP routes.
 
 ## 1. Install and run locally
 
@@ -45,7 +45,7 @@ The root selector chooses exactly one file on startup and each CLI invocation. R
 - `npm run database` is the only setup command for the schema. Server startup and build never migrate, synchronize or seed. Local synchronization is limited to loopback. The CLI checks the schema diff before applying it and rejects destructive operations. Back up any populated database first.
 - For local migration mode, start with a separate empty database and set LOCAL_DB_SYNCHRONIZE=false. SQL Server migrations live under `src/database/migrations/mssql`. Generate changes against a local migration baseline using `npm run migration:generate -- ChangeName` and review the SQL. Synchronization leaves no migration history. Do not switch an existing synchronized database directly to migration mode.
 - Stage runs only the PostgreSQL migrations directly under `src/database/migrations`. Verify each migration and its rollback on an isolated PostgreSQL copy before deployment. Check for duplicate normalized names/emails and oversized historical values. Back up before applying the schema. The upgrade preserves IDs, existing account roles, display names, settings and hashes. It leaves ADMIN as an ordinary role. Choose a **new, unused** bootstrap email before the first upgrade, then explicitly review previous administrators and assign access. Existing ADMIN users do not automatically gain access to every project.
-- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates three menu nodes, fourteen actions, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
+- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates eleven menu nodes, fifty actions, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
 - Source checkouts use ts-node. Compiled releases use dist and the same CLI wrapper. Review both drivers when changing a mapped column or SQL expression.
 
 ## 4. Authentication and authorization
@@ -57,6 +57,52 @@ The server verifies HS256, expiry, identity and token version, then loads the li
 Each user has one global role. Business roles start with no permissions. Create a role under `/settings/roles`, then PUT its complete permissionKeys array to `/settings/roles/:id/permissions`. Empty arrays revoke all grants. Read `/settings/permissions` for available actions, `/settings/permissions/me` for effective keys and `/settings/permissions/menus` for non-empty branches. Permission checks apply at the route and again during locked writes. Delegates cannot edit their own role, grant unavailable privileges, manage superior accounts or change Super Admin. The last active Super Admin cannot be removed, disabled or demoted.
 
 Super Admin has implicit access to all active projects. Only Super Admin can use GET `/settings/projects/dropdown` or PUT `/settings/users/:id/projects` with the complete projectIds array. Use [] to clear access. A user's projects are separate from role grants. GET `/me/projects` returns only accessible projects. Delegated user administration is limited to ordinary accounts whose memberships are within the caller's scope. New project-specific routes should validate projectId, apply projectAccess and scope database queries to that project.
+
+### Project Master
+
+This global Settings Master menu needs no selected project. **Review existing grants before rollout.** The single menu key `settings.projects.view` grants full administration, including deletion of unused projects. Legacy placeholder actions are ignored. Super Admin receives access through the seeded catalog. Membership only permits selection. Delegated administrators can manage all projects but select only their assigned projects.
+
+After local setup in section 1, back up any populated database. Run `npm run database` for schema only, then `npm run seeders`. The schema command widens the original SQL Server name column in place on synchronized databases. Migration mode uses the selected engine's migration. Legacy repeated or surrounding spaces are normalized. Resolve collisions before retrying a failed upgrade.
+
+Projects retain their UUID, unique stable key, active status, creation and update audit fields and soft deletion timestamp. The upgrade adds a deleted_by user reference and indexes on active and deleted status. The explicit seeder uses stable keys for Healtheria and Cleopia Fragrances, skips renamed and deleted rows, and attributes new projects to an active Super Admin. Historical creator IDs can remain null.
+
+Use bearer authentication with these paths under `/api/v1`. Administrative routes also accept the `/settings/projects` prefix. The existing assignment dropdown there remains Super Admin only.
+
+| Method | Path | Operation |
+| --- | --- | --- |
+| POST | /projects | Create an active project with name only |
+| GET | /projects | List active and inactive projects |
+| GET | /projects/dropdown | Return active assigned IDs and names, or all active for Super Admin |
+| GET | /projects/:id | Read audit data and action flags |
+| GET | /projects/:id/usage | Count dependencies without exposing linked records |
+| PATCH | /projects/:id | Rename while preserving UUID and links |
+| PATCH | /projects/:id/status | Set a strict boolean status. Repeats succeed |
+| DELETE | /projects/:id | Soft delete an unused project and record the actor |
+
+POST `{"name":"  Studio   North "}` returns HTTP 201. An abbreviated response follows.
+
+```json
+{"success":true,"message":"Project created successfully.","data":{"id":"cf3c623d-9106-45e3-a717-7693a959168e","name":"Studio North","isActive":true}}
+```
+
+Names preserve case, Unicode letters and punctuation. Validation trims and collapses whitespace, rejects control characters and requires at least two characters. The maximum is 150 UTF-16 units for SQL Server compatibility. A case-insensitive SQL Server unique constraint and PostgreSQL's existing lower-case unique index reserve names even after deactivation or deletion. Both enforce canonical spacing.
+
+Try `GET /api/v1/projects?page=1&limit=10&search=studio&isActive=true&sortBy=createdAt&sortOrder=DESC`. Pagination and sorting default to the values shown. Maximum limit is 100. Sorting also supports name, isActive and updatedAt with ID as a tie breaker. Search ignores case. The response includes pagination.totalRecords and pagination.totalPages.
+
+PATCH the project with `{"name":"Studio UK"}` even when assigned. Send `{"isActive":false}` to its status endpoint to deactivate or true to reactivate. Every retained user_projects row blocks deletion and deactivation, even for Super Admin. A conflict returns HTTP 409 as in this abbreviated example.
+
+```json
+{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1}}}
+```
+
+Deleted projects return 404. Failed dependency checks abort writes with 500. Inactive and deleted projects cannot receive new assignments.
+
+#### Registering future dependencies
+
+1. Add an indexed project_id foreign key with NO ACTION. Validate projectAccess and scope every query by authorized UUID.
+2. Before inserting or moving data, call `await lockActiveProjects(manager, [projectId])` from `src/services/project.service.ts` within the write transaction. Keep the lock through commit. A foreign key alone cannot protect soft deletion.
+3. Add a grouped reader to `sources` in `src/services/project-usage.service.ts`. Return projectId and count per requested project, selecting 1 per group when detailed is false. Include inactive, archived, completed and recoverable rows using withDeleted() where relevant. Exclude audit-only entries. Propagate query failures.
+4. Add database lifecycle and concurrency tests. Only user assignments exist today. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
 
 ## 5. Postman workflow
 

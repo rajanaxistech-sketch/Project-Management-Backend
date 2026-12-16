@@ -1,3 +1,4 @@
+import { ProjectMaster1797552000000 } from './migrations/mssql/1797552000000-ProjectMaster';
 import { source } from './data-source';
 import { run } from './command';
 import { APP_ENV, local } from '../config/env';
@@ -13,6 +14,15 @@ void run(async () => {
       throw Error(
         'Unexpected tables or migration history. Review database before synchronization.',
       );
+    // Apply the reviewed widening in place. Never let sync drop/recreate the name column.
+    if (existing.some((t) => t.name === 'projects')) {
+      await source.transaction(async (m) => {
+        const [legacy] = await m.query(
+          "SELECT 1 AS legacy WHERE COL_LENGTH('dbo.projects','name')=200 AND COL_LENGTH('dbo.projects','deleted_by') IS NULL",
+        );
+        if (legacy) await new ProjectMaster1797552000000().up(m.queryRunner!);
+      });
+    }
     const diff = await source.driver.createSchemaBuilder().log();
     if (
       diff.upQueries.some((q) =>

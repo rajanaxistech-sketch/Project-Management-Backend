@@ -120,7 +120,7 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
   const third = await login(email, password);
   await api('PATCH', route + '/status', 200, admin, { isActive: false });
   await api('GET', 'auth/me', 401, third);
-  await t.test('Settings, scoped projects and live grants', async () => {
+  await t.test('Settings, scoped projects and live grants', async (settings) => {
     const roles = 'settings/roles',
       users = 'settings/users';
     const get = async (path, token = admin, status = 200) =>
@@ -196,6 +196,21 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
         [paths.resolve(__dirname, '../dist/database/seeders/index.js')],
         { cwd: process.cwd(), windowsHide: true },
       );
+    await settings.test('Project Master SQL Server lifecycle', async () => {
+      await require('./project-api')({
+        api,
+        admin,
+        token,
+        role,
+        path,
+        me,
+        source,
+        seed,
+        ids,
+        base,
+      });
+      await put(role + '/permissions', { permissionKeys });
+    });
     for (const result of await Promise.all([seed(), seed()])) {
       assert.match(
         result.stdout,

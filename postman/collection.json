@@ -3479,6 +3479,560 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Project Master",
+          "item": [
+            {
+              "name": "Create Project",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Studio {{$guid}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(201);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      "  pm.environment.set(\"projectId\", body.data.id);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Created",
+                  "originalRequest": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Studio {{$guid}}\"\n}"
+                    }
+                  },
+                  "status": "Created",
+                  "code": 201,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Create Project\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"name\": \"Studio North\",\n    \"isActive\": true\n  }\n}"
+                },
+                {
+                  "name": "PROJECT_NAME_REQUIRED",
+                  "originalRequest": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Studio {{$guid}}\"\n}"
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project name is required.\",\n  \"code\": \"PROJECT_NAME_REQUIRED\"\n}"
+                },
+                {
+                  "name": "PROJECT_ALREADY_EXISTS",
+                  "originalRequest": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Studio {{$guid}}\"\n}"
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ALREADY_EXISTS\",\n  \"message\": \"Project name already exists.\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get All Projects",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects?page=1&limit=10&search=Studio&isActive=true&sortBy=createdAt&sortOrder=DESC",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects?page=1&limit=10&search=Studio&isActive=true&sortBy=createdAt&sortOrder=DESC",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Get All Projects\",\n  \"data\": [\n    {\n      \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n      \"name\": \"Studio North\",\n      \"isActive\": true,\n      \"isInUse\": false,\n      \"canEdit\": true,\n      \"canDelete\": true,\n      \"canDeactivate\": true,\n      \"canChangeStatus\": true\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalRecords\": 1,\n    \"totalPages\": 1\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get Project Details",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Get Project Details\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"name\": \"Studio North\",\n    \"isActive\": true,\n    \"isInUse\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canDeactivate\": true,\n    \"canChangeStatus\": true\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Update Project",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Studio UK {{$guid}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Studio UK {{$guid}}\"\n}"
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Update Project\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"name\": \"Studio UK\",\n    \"isActive\": true\n  }\n}"
+                },
+                {
+                  "name": "PROJECT_NAME_REQUIRED",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Studio UK {{$guid}}\"\n}"
+                    }
+                  },
+                  "status": "Bad Request",
+                  "code": 400,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project name is required.\",\n  \"code\": \"PROJECT_NAME_REQUIRED\"\n}"
+                },
+                {
+                  "name": "PROJECT_ALREADY_EXISTS",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"name\": \"Studio UK {{$guid}}\"\n}"
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ALREADY_EXISTS\",\n  \"message\": \"Project name already exists.\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "Project Dropdown",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/dropdown",
+                "description": "Active projects accessible to the signed-in user."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/dropdown",
+                    "description": "Active projects accessible to the signed-in user."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Project Dropdown\",\n  \"data\": [\n    {\n      \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n      \"name\": \"Studio North\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Project Usage Check",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/usage",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/usage",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Project Usage Check\",\n  \"data\": {\n    \"projectId\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"projectName\": \"Studio North\",\n    \"isInUse\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canDeactivate\": true,\n    \"canChangeStatus\": true,\n    \"dependencies\": {\n      \"assignedUsers\": 0\n    },\n    \"totalDependencies\": 0\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Change Project Status",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/status",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/status",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"isActive\": false\n}"
+                    }
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Change Project Status\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"name\": \"Studio North\",\n    \"isActive\": false\n  }\n}"
+                },
+                {
+                  "name": "PROJECT_IN_USE",
+                  "originalRequest": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/status",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"isActive\": false\n}"
+                    }
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deactivated because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1\n    },\n    \"totalDependencies\": 1\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Delete Project",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}",
+                "description": "Requires Project Master menu access. Run Create first to populate projectId."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Successful response\", function () {",
+                      "  pm.response.to.have.status(200);",
+                      "  const body = pm.response.json();",
+                      "  pm.expect(body.success).to.equal(true);",
+                      " });"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "OK",
+                  "originalRequest": {
+                    "method": "DELETE",
+                    "url": "{{baseUrl}}/projects/{{projectId}}",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Delete Project\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\"\n  }\n}"
+                },
+                {
+                  "name": "PROJECT_IN_USE",
+                  "originalRequest": {
+                    "method": "DELETE",
+                    "url": "{{baseUrl}}/projects/{{projectId}}",
+                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                  },
+                  "status": "Conflict",
+                  "code": 409,
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deleted because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1\n    },\n    \"totalDependencies\": 1\n  }\n}"
+                }
+              ]
+            }
+          ]
         }
       ]
     },

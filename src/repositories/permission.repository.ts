@@ -17,7 +17,9 @@ export async function available(m: EntityManager) {
   );
 }
 export async function grants(m: EntityManager, roleId: string) {
-  return (await m.find(RolePermission, { where: { roleId }, relations: { permission: true } })).map(
-    (r) => r.permission.key,
-  );
+  const links = await m.find(RolePermission, {
+    where: { roleId },
+    relations: { permission: true },
+  });
+  return links.map((r) => r.permission.key).filter((key) => registered.has(key));
 }

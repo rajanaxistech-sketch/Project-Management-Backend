@@ -1,3 +1,5 @@
+import { User } from '../../entities/user.entity';
+import { SYSTEM } from '../../constants/permissions';
 import { lockAccess } from '../dialect';
 import { seedPermissions } from './permission.seeder';
 import { seedProjects } from './project.seeder';
@@ -9,11 +11,18 @@ import { seedSettings } from './setting.seeder';
 void run(async () => {
   const created = await source.transaction(async (manager) => {
     await lockAccess(manager);
+    const roles = await seedRoles(manager);
+    const catalog = await seedPermissions(manager);
+    const administrators = await seedAdmin(manager);
+    const admin = await manager.findOneByOrFail(User, {
+      role: { systemKey: SYSTEM, isActive: true },
+      isActive: true,
+    });
     return {
-      roles: await seedRoles(manager),
-      catalog: await seedPermissions(manager),
-      projects: await seedProjects(manager),
-      administrators: await seedAdmin(manager),
+      roles,
+      catalog,
+      projects: await seedProjects(manager, admin.id),
+      administrators,
       settings: await seedSettings(manager),
     };
   });

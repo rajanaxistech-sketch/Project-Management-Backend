@@ -1,8 +1,13 @@
 import { RequestHandler } from 'express';
 import { z } from 'zod';
 export const validate =
-  (schema: z.ZodType, field: 'body' | 'params' | 'query' = 'body'): RequestHandler =>
+  (schema: z.ZodType, field: 'body' | 'params' | 'query' = 'body', code?: string): RequestHandler =>
   (req, res, next) => {
-    res.locals[field] = schema.parse(req[field]);
+    const result = schema.safeParse(req[field]);
+    if (!result.success) {
+      res.locals.validationCode = code;
+      throw result.error;
+    }
+    res.locals[field] = result.data;
     next();
   };

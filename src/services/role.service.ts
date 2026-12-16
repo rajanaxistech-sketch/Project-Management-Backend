@@ -9,7 +9,7 @@ import { grants } from '../repositories/permission.repository';
 import { findRole, describe } from '../repositories/role.repository';
 import { adminWrite, canManage, deny } from './access.service';
 import { ApiError } from '../utils/api-error';
-import { PROJECT_ASSIGN } from '../constants/permissions';
+import { PROJECT_ASSIGN, registered } from '../constants/permissions';
 export async function dropdown(a: Access) {
   const roles = await source.manager.find(Role, {
     where: { isActive: true },
@@ -18,7 +18,9 @@ export async function dropdown(a: Access) {
   if (a.isSuperAdmin) return roles.map(({ id, name }) => ({ id, name }));
   const links = await source.manager.find(RolePermission, { relations: { permission: true } });
   const blocked = new Set(
-    links.filter((l) => !a.permissions.includes(l.permission.key)).map((l) => l.roleId),
+    links
+      .filter((l) => registered.has(l.permission.key) && !a.permissions.includes(l.permission.key))
+      .map((l) => l.roleId),
   );
   return roles
     .filter((r) => !r.isSystemRole && !blocked.has(r.id))

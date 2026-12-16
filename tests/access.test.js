@@ -34,7 +34,7 @@ test('menu order, scope, action filtering and permission matrix', () => {
     ),
   );
   const access = { catalog: rows, permissions: [...registered] };
-  assert.equal(registered.size, 54);
+  assert.equal(registered.size, 50);
   const groups = menus(access);
   assert.deepEqual(
     groups.map((g) => g.label),

@@ -99,7 +99,7 @@ export const catalog: MenuGroup[] = [
         icon: 'Folders',
         routePath: '/settings/projects',
         dataScope: 'GLOBAL',
-        actions: standard,
+        actions: ['view'],
       },
       {
         key: 'settings.password_categories',

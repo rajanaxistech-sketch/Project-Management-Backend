@@ -39,13 +39,13 @@ test('Postman covers the approved endpoints and both profiles', () => {
       r.url
         .split('?')[0]
         .replace('{{baseUrl}}', '')
-        .replace(/{{(role|user)Id}}/g, ':id'),
+        .replace(/{{(role|user|project)Id}}/g, ':id'),
   );
   const plan = fs.readFileSync(path.resolve('IMPLEMENTATION_PLAN.md'), 'utf8');
   const expected = [...plan.matchAll(/^\| (GET|POST|PATCH|PUT|DELETE) \| (\S+) \|/gm)].map(
     (m) => m[1] + ' ' + m[2],
   );
-  assert.equal(expected.length, 38);
+  assert.equal(expected.length, 46);
   assert.deepEqual(paths.sort(), expected.sort());
   for (const i of requests) {
     assert.ok(i.request.description && i.response.length);

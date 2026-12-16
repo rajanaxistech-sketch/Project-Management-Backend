@@ -1,0 +1,77 @@
+import { EntityManager } from 'typeorm';
+import { UserProject } from '../entities/user-project.entity';
+import { ApiError } from '../utils/api-error';
+
+type Counts = { projectId: string; count: string | number }[];
+type Dependency = (m: EntityManager, ids: string[], detailed: boolean) => Promise<Counts>;
+
+// Register each business relationship here. Include historical rows.
+const sources: Record<string, Dependency> = {
+  assignedUsers: (m, ids, detailed) =>
+    m
+      .createQueryBuilder(UserProject, 'link')
+      .select('link.projectId', 'projectId')
+      .addSelect(detailed ? 'COUNT(*)' : '1', 'count')
+      .where('link.projectId IN (:...ids)', { ids })
+      .groupBy('link.projectId')
+      .getRawMany(),
+};
+
+export function actions(isInUse: boolean, isActive: boolean) {
+  return {
+    isInUse,
+    canEdit: true,
+    canDelete: !isInUse,
+    canChangeStatus: !isActive || !isInUse,
+    canDeactivate: isActive && !isInUse,
+  };
+}
+
+export async function dependencies(
+  m: EntityManager,
+  ids: string[],
+  detailed = false,
+  registry = sources,
+) {
+  const results = new Map<string, Record<string, number>>(ids.map((id) => [id, {}]));
+  if (!ids.length) return results;
+  try {
+    for (const [key, read] of Object.entries(registry)) {
+      for (const row of results.values()) row[key] = 0;
+      for (const row of await read(m, ids, detailed)) {
+        const count = Number(row.count);
+        if (!Number.isSafeInteger(count) || count < 0) throw Error('Invalid dependency count');
+        results.get(row.projectId.toLowerCase())![key] = count;
+      }
+    }
+    return results;
+  } catch {
+    throw new ApiError(500, 'Unable to verify project usage.', 'PROJECT_USAGE_CHECK_FAILED');
+  }
+}
+export async function usage(m: EntityManager, id: string, isActive: boolean) {
+  const counts = (await dependencies(m, [id], true)).get(id)!;
+  const totalDependencies = Object.values(counts).reduce((a, b) => a + b, 0);
+  return { ...actions(totalDependencies > 0, isActive), dependencies: counts, totalDependencies };
+}
+export async function requireUnused(
+  m: EntityManager,
+  id: string,
+  isActive: boolean,
+  operation: 'deleted' | 'deactivated',
+) {
+  const data = await usage(m, id, isActive);
+  assertUnused(data, operation);
+}
+export function assertUnused(
+  data: Awaited<ReturnType<typeof usage>>,
+  operation: 'deleted' | 'deactivated',
+) {
+  if (data.isInUse)
+    throw new ApiError(
+      409,
+      'This project cannot be ' + operation + ' because it is currently in use.',
+      'PROJECT_IN_USE',
+      data,
+    );
+}
