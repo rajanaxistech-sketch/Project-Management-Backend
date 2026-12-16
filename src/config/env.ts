@@ -61,6 +61,15 @@ export const db = local
       }),
       file,
     );
+export function encryptionSetting(name: string) {
+  const value = process.env[name] ?? file[name];
+  if (
+    name.startsWith('PASSWORD_ENCRYPTION_KEY_') &&
+    [file.JWT_SECRET, db.DB_PASSWORD, file.ADMIN_PASSWORD, file.SMTP_PASSWORD].includes(value)
+  )
+    return undefined;
+  return value;
+}
 export function appConfig() {
   return validate(
     z.object({

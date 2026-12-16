@@ -24,6 +24,14 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
       [2601, 2627].includes(err.driverError.number ?? err.driverError.originalError?.info?.number))
   ) {
     status = 409;
+    if (res.locals.duplicateCode) {
+      res.status(409).json({
+        success: false,
+        message: 'Record already exists.',
+        code: res.locals.duplicateCode,
+      });
+      return;
+    }
     if (/^\/api\/v1\/(settings\/)?projects(?:\/|$)/.test(req.path)) {
       res.status(409).json({
         success: false,
@@ -39,9 +47,10 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   } else if (err.type === 'entity.too.large') {
     status = 413;
     message = 'Request too large';
-  } else console.error(req.method, req.path, err.name, err.code);
+  } else console.error(req.method, 'Request failed');
   const code =
     (err instanceof ApiError && err.code) ||
+    (status >= 500 && res.locals.credentialOperation ? 'CREDENTIAL_OPERATION_FAILED' : undefined) ||
     (status === 401 ? 'UNAUTHORIZED' : status === 403 ? 'ACCESS_DENIED' : undefined);
   res
     .status(status)

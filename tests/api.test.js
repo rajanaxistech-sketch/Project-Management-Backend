@@ -209,12 +209,36 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
         ids,
         base,
       });
-      await put(role + '/permissions', { permissionKeys });
+    });
+    await settings.test('Password management SQL Server lifecycle', async (ctx) => {
+      const logs = [];
+      for (const method of ['log', 'warn', 'error'])
+        ctx.mock.method(console, method, (...args) => logs.push(args));
+      try {
+        await require('./password-api')({
+          api,
+          admin,
+          token,
+          role,
+          path,
+          me,
+          source,
+          seed,
+          ids,
+          base,
+          currentPassword: config.ADMIN_PASSWORD,
+          user,
+          logs,
+        });
+        assert.ok(!JSON.stringify(logs).includes(config.ADMIN_PASSWORD));
+      } finally {
+        await put(role + '/permissions', { permissionKeys });
+      }
     });
     for (const result of await Promise.all([seed(), seed()])) {
       assert.match(
-        result.stdout,
-        /roles: 0, catalog: 0, projects: 0, administrators: 0, settings: 0/,
+        result.stdout.replace(/\s+/g, ' '),
+        /roles: 0, catalog: 0, passwordCategories: 0, projects: 0, administrators: 0, settings: 0/,
       );
     }
     assert.equal((await get(role + '/permissions')).length, 4);

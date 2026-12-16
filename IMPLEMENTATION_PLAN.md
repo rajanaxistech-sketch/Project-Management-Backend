@@ -25,7 +25,7 @@ The client maps known keys to pages and uses a placeholder for other modules.
 | /settings/projects | GLOBAL | Project Master |
 | /settings/password-categories | GLOBAL | Password Category Master |
 
-Only Role Management and User Management have business functionality. For future project APIs,
+Only Role Management, User Management and Project Master have business functionality. For future project APIs,
 validate the project ID, enforce the action permission and projectAccess,
 and include the project ID in every record query and write.
 
@@ -80,6 +80,14 @@ Paths are relative to /api/v1. The last six endpoints support legacy clients.
 | GET | /settings/permissions/menus | Read visible menu tree |
 | GET | /me/projects | List accessible projects |
 | GET | /settings/projects/dropdown | List project options |
+| GET | /projects/dropdown | List project options |
+| GET | /projects | List projects |
+| POST | /projects | Create project |
+| GET | /projects/:id | Read project |
+| GET | /projects/:id/usage | Read project usage |
+| PATCH | /projects/:id | Edit project |
+| PATCH | /projects/:id/status | Change project status |
+| DELETE | /projects/:id | Delete project |
 | GET | /roles | List roles |
 | GET | /users | List users |
 | POST | /users | Create user |

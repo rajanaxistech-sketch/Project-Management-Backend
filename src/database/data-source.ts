@@ -10,6 +10,7 @@ import { Permission } from '../entities/permission.entity';
 import { RolePermission } from '../entities/role-permission.entity';
 import { Project } from '../entities/project.entity';
 import { UserProject } from '../entities/user-project.entity';
+import * as passwordEntities from '../entities/password.entity';
 export const source = new DataSource({
   ...(local
     ? {
@@ -35,6 +36,7 @@ export const source = new DataSource({
   password: db.DB_PASSWORD,
   database: db.DB_NAME,
   entities: [
+    ...Object.values(passwordEntities),
     MenuModule,
     Permission,
     RolePermission,

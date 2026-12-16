@@ -1,0 +1,160 @@
+import { Router, RequestHandler, ErrorRequestHandler } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import { z } from 'zod';
+import { APP_ENV } from '../config/env';
+import { source } from '../database/data-source';
+import { PasswordAudit } from '../entities/password.entity';
+import { auth } from '../middlewares/auth.middleware';
+import { permit } from '../middlewares/permission.middleware';
+import { validate } from '../middlewares/validate.middleware';
+import * as v from '../validators/password.validator';
+import { status, list } from '../validators/project.validator';
+import { idParams } from '../validators/common.validator';
+import * as c from '../controllers/password.controller';
+import { menu as categories } from '../services/password-category.service';
+import { menu as passwords, checkProject } from '../services/project-password.service';
+import { ApiError } from '../utils/api-error';
+
+const secure: RequestHandler = (req, res, next) => {
+  res.locals.credentialOperation = true;
+  res.set({ 'Cache-Control': 'no-store', Pragma: 'no-cache' });
+  if (APP_ENV === 'stage' && !req.secure)
+    throw new ApiError(403, 'HTTPS required.', 'ACCESS_DENIED');
+  next();
+};
+const body =
+  (schema: z.ZodType): RequestHandler =>
+  (req, res, next) => {
+    const result = schema.safeParse(req.body ?? {});
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      const field = String(issue.path[0]);
+      const codes: Record<string, string> = {
+        name: 'PASSWORD_CATEGORY',
+        categoryId: 'PASSWORD_CATEGORY',
+        username: 'USERNAME',
+        password: 'PASSWORD',
+        newPassword: 'PASSWORD',
+        twoFactorStatus: 'TWO_FACTOR_STATUS',
+        accessAs: 'ACCESS_TYPE',
+        accessGivenTo: 'RECIPIENT',
+        forwardedTo: 'RECIPIENT',
+      };
+      if (field === 'currentPassword')
+        throw new ApiError(403, 'Verify your login password.', 'REAUTHENTICATION_REQUIRED');
+      const type = codes[field];
+      const missing = req.body?.[field] == null || req.body[field] === '';
+      const code =
+        issue.message === 'DUPLICATE_RECIPIENT'
+          ? issue.message
+          : !type
+            ? 'INVALID_REQUEST'
+            : missing && ['USERNAME', 'PASSWORD', 'PASSWORD_CATEGORY'].includes(type)
+              ? type + '_REQUIRED'
+              : 'INVALID_' + type;
+      throw new ApiError(400, 'Invalid request.', code);
+    }
+    res.locals.body = result.data;
+    next();
+  };
+const query = (schema: z.ZodType) => validate(schema, 'query', 'INVALID_REQUEST');
+const rights = (menu: string, action?: string) =>
+  permit({ all: [menu + 'view', ...(action ? [menu + action] : [])] });
+const cat = Router();
+cat.use(secure, auth);
+const id = validate(idParams, 'params', 'INVALID_PASSWORD_CATEGORY');
+cat.get(
+  '/dropdown',
+  permit({ any: [categories + 'view', passwords + 'view'] }),
+  query(v.dropdown),
+  c.dropdown,
+);
+cat.get('/', rights(categories), query(list), c.categories);
+cat.post('/', rights(categories, 'create'), body(v.category), c.changeCategory);
+cat.get('/:id/usage', rights(categories), id, c.categoryInfo(true));
+cat.get('/:id', rights(categories), id, c.categoryInfo());
+cat.patch('/:id', rights(categories, 'edit'), id, body(v.category), c.changeCategory);
+cat.patch('/:id/status', rights(categories, 'change_status'), id, body(status), c.changeCategory);
+cat.delete('/:id', rights(categories, 'delete'), id, body(z.strictObject({})), c.changeCategory);
+
+const router = Router();
+router.use('/password-categories', cat);
+const root = '/projects/:projectId',
+  base = root + '/passwords',
+  item = base + '/:id';
+const scope: RequestHandler = (req, res, next) => {
+  if (!req.access!.isSuperAdmin || req.method === 'GET' || req.method === 'HEAD')
+    checkProject(req.access!, res.locals.params.projectId);
+  next();
+};
+const guard = (action?: string, single = false) => [
+  secure,
+  auth,
+  rights(passwords, action),
+  validate(single ? v.item : v.project, 'params', 'INVALID_REQUEST'),
+  scope,
+];
+const limit = (credential = false) =>
+  rateLimit({
+    windowMs: 300000,
+    limit: credential ? 10 : 20,
+    keyGenerator: (req, res) =>
+      credential ? res.locals.params.projectId + '/' + res.locals.params.id : req.account!.id,
+    handler: (_req, _res, next) =>
+      next(new ApiError(429, 'Too many attempts.', 'PASSWORD_REVEAL_RATE_LIMITED')),
+  });
+const perUser = limit();
+const denied =
+  (action: string): ErrorRequestHandler =>
+  async (err, req, _res, next) => {
+    try {
+      await source.manager.insert(PasswordAudit, {
+        action,
+        createdBy: req.account?.id,
+        changedFields: [],
+      });
+    } catch {
+      console.error('Denied credential audit unavailable');
+    }
+    next(err);
+  };
+router.get(root + '/users/dropdown', ...guard(), query(z.strictObject({})), c.users);
+router.get(
+  root + '/password-audit-logs',
+  ...guard(),
+  permit({ superOnly: true }),
+  query(v.audit),
+  c.history,
+);
+router.get(base, ...guard(), query(v.list), c.list);
+router.post(base, ...guard('create'), body(v.create), c.change('create'));
+router.get(item, ...guard(undefined, true), c.details);
+router.get(item + '/history', ...guard(undefined, true), query(v.history), c.history);
+router.patch(item, ...guard('edit', true), body(v.edit), c.change('edit'));
+router.patch(item + '/status', ...guard('change_status', true), body(status), c.change('status'));
+router.patch(
+  item + '/password',
+  ...guard('edit', true),
+  perUser,
+  body(v.replace),
+  c.change('replace'),
+  denied('PASSWORD_CHANGE_DENIED'),
+);
+router.delete(
+  item,
+  ...guard('delete', true),
+  perUser,
+  body(v.verify),
+  c.change('delete'),
+  denied('PASSWORD_DELETE_DENIED'),
+);
+router.post(
+  item + '/reveal',
+  ...guard('reveal', true),
+  perUser,
+  limit(true),
+  body(v.verify),
+  c.change('reveal'),
+  denied('PASSWORD_REVEAL_DENIED'),
+);
+export default router;

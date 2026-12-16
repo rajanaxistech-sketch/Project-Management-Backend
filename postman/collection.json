@@ -4033,6 +4033,402 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Password Category Master",
+          "item": [
+            {
+              "name": "Create Category",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/password-categories",
+                "description": "Create Category. Inherits bearer accessToken.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Workspace\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(201));",
+                      "if(pm.response.code===201){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "pm.environment.set('passwordCategoryId',pm.response.json().data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 201,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Duplicate category",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get All Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/password-categories?page=1&limit=10&sortOrder=DESC&sortBy=name&search=Workspace&isActive=true",
+                "description": "Get All Categories. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Workspace\"\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get Category Details",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}",
+                "description": "Get Category Details. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Category",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}",
+                "description": "Update Category. Inherits bearer accessToken.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Workspace Demo\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace Demo\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Duplicate category",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Delete Category",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}",
+                "description": "Delete Category. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Category in use",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_IN_USE\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Change Category Status",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}/status",
+                "description": "Change Category Status. Inherits bearer accessToken.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace\",\n    \"isActive\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Category in use",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_IN_USE\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Category Dropdown",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/password-categories/dropdown?search=Work",
+                "description": "Category Dropdown. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Workspace\"\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Check Category Usage",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}/usage",
+                "description": "Check Category Usage. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"categoryId\": \"{{passwordCategoryId}}\",\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -4818,6 +5214,624 @@
                     }
                   ],
                   "body": "{\n  \"success\": false,\n  \"message\": \"Access denied\"\n}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Project Management",
+      "item": [
+        {
+          "name": "Password Management",
+          "item": [
+            {
+              "name": "Create Credential",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords",
+                "description": "Create Credential. Inherits bearer accessToken.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"categoryId\": \"{{passwordCategoryId}}\",\n  \"username\": \"demo@example.invalid\",\n  \"password\": \"{{dummyCredentialPassword}}\",\n  \"comments\": \"Disposable test\",\n  \"twoFactorStatus\": \"UNKNOWN\",\n  \"accessAs\": \"Editor\",\n  \"accessGivenTo\": [\n    {\n      \"userId\": \"{{userId}}\"\n    }\n  ],\n  \"forwardedTo\": [\n    {\n      \"externalName\": \"Agency\"\n    }\n  ]\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(201));",
+                      "if(pm.response.code===201){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "pm.environment.set('passwordId',pm.response.json().data.id);",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 201,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get All Credentials",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords?page=1&limit=10&sortOrder=DESC&categoryId={{passwordCategoryId}}&isActive=true&twoFactorStatus=UNKNOWN&search=demo&accessAs=Editor&sortBy=username",
+                "description": "Get All Credentials. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordId}}\",\n      \"category\": {\n        \"id\": \"{{passwordCategoryId}}\",\n        \"name\": \"Workspace\"\n      },\n      \"username\": \"demo@example.invalid\",\n      \"passwordMasked\": \"********\"\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get Credential Details",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
+                "description": "Get Credential Details. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\",\n    \"category\": {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Workspace\"\n    },\n    \"username\": \"demo@example.invalid\",\n    \"passwordMasked\": \"********\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Credential",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
+                "description": "Update Credential. Inherits bearer accessToken.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"comments\": \"Updated\",\n  \"forwardedTo\": []\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Delete Credential",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
+                "description": "Delete Credential. Inherits bearer accessToken. Supply your own disposable login password for this operation.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{password}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Reauthentication required",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"REAUTHENTICATION_REQUIRED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Reveal Password",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/reveal",
+                "description": "Reveal Password. Inherits bearer accessToken. Supply your own disposable login password for this operation.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{password}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "pm.test('No caching',()=>pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store'));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\",\n    \"password\": \"<redacted>\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Reauthentication required",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"REAUTHENTICATION_REQUIRED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Change Stored Password",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/password",
+                "description": "Change Stored Password. Inherits bearer accessToken. Supply your own disposable login password for this operation.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newDummyCredentialPassword}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Reauthentication required",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"REAUTHENTICATION_REQUIRED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Change Credential Status",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/status",
+                "description": "Change Credential Status. Inherits bearer accessToken.",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Credential History",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/history?page=1&limit=10&sortOrder=DESC",
+                "description": "Credential History. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"action\": \"PASSWORD_CHANGED\",\n      \"changedFields\": [\n        \"passwordUpdatedAt\"\n      ]\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Project Users Dropdown",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/users/dropdown",
+                "description": "Project Users Dropdown. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{userId}}\",\n      \"displayName\": \"Demo\"\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Password Audit Logs",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-audit-logs?page=1&limit=10&sortOrder=DESC&passwordId={{passwordId}}&performedBy={{userId}}&action=PASSWORD_CHANGED&from=2026-01-01T00:00:00Z&to=2030-01-01T00:00:00Z",
+                "description": "Password Audit Logs. Inherits bearer accessToken."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"action\": \"PASSWORD_CHANGED\",\n      \"changedFields\": [\n        \"passwordUpdatedAt\"\n      ]\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
                 }
               ]
             }

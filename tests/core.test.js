@@ -46,6 +46,29 @@ test('Postman covers the approved endpoints and both profiles', () => {
     (m) => m[1] + ' ' + m[2],
   );
   assert.equal(expected.length, 46);
+  expected.push(
+    ...[
+      'POST /password-categories',
+      'GET /password-categories',
+      'GET /password-categories/{{passwordCategoryId}}',
+      'PATCH /password-categories/{{passwordCategoryId}}',
+      'DELETE /password-categories/{{passwordCategoryId}}',
+      'PATCH /password-categories/{{passwordCategoryId}}/status',
+      'GET /password-categories/dropdown',
+      'GET /password-categories/{{passwordCategoryId}}/usage',
+      'POST /projects/:id/passwords',
+      'GET /projects/:id/passwords',
+      'GET /projects/:id/passwords/{{passwordId}}',
+      'PATCH /projects/:id/passwords/{{passwordId}}',
+      'DELETE /projects/:id/passwords/{{passwordId}}',
+      'POST /projects/:id/passwords/{{passwordId}}/reveal',
+      'PATCH /projects/:id/passwords/{{passwordId}}/password',
+      'PATCH /projects/:id/passwords/{{passwordId}}/status',
+      'GET /projects/:id/passwords/{{passwordId}}/history',
+      'GET /projects/:id/users/dropdown',
+      'GET /projects/:id/password-audit-logs',
+    ],
+  );
   assert.deepEqual(paths.sort(), expected.sort());
   for (const i of requests) {
     assert.ok(i.request.description && i.response.length);

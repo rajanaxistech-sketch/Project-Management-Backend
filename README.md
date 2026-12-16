@@ -45,7 +45,7 @@ The root selector chooses exactly one file on startup and each CLI invocation. R
 - `npm run database` is the only setup command for the schema. Server startup and build never migrate, synchronize or seed. Local synchronization is limited to loopback. The CLI checks the schema diff before applying it and rejects destructive operations. Back up any populated database first.
 - For local migration mode, start with a separate empty database and set LOCAL_DB_SYNCHRONIZE=false. SQL Server migrations live under `src/database/migrations/mssql`. Generate changes against a local migration baseline using `npm run migration:generate -- ChangeName` and review the SQL. Synchronization leaves no migration history. Do not switch an existing synchronized database directly to migration mode.
 - Stage runs only the PostgreSQL migrations directly under `src/database/migrations`. Verify each migration and its rollback on an isolated PostgreSQL copy before deployment. Check for duplicate normalized names/emails and oversized historical values. Back up before applying the schema. The upgrade preserves IDs, existing account roles, display names, settings and hashes. It leaves ADMIN as an ordinary role. Choose a **new, unused** bootstrap email before the first upgrade, then explicitly review previous administrators and assign access. Existing ADMIN users do not automatically gain access to every project.
-- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates eleven menu nodes, fifty actions, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
+- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates eleven menu nodes, fifty actions, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, the three global password categories, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
 - Source checkouts use ts-node. Compiled releases use dist and the same CLI wrapper. Review both drivers when changing a mapped column or SQL expression.
 
 ## 4. Authentication and authorization
@@ -92,7 +92,7 @@ Try `GET /api/v1/projects?page=1&limit=10&search=studio&isActive=true&sortBy=cre
 PATCH the project with `{"name":"Studio UK"}` even when assigned. Send `{"isActive":false}` to its status endpoint to deactivate or true to reactivate. Every retained user_projects row blocks deletion and deactivation, even for Super Admin. A conflict returns HTTP 409 as in this abbreviated example.
 
 ```json
-{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1}}}
+{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1,"passwords":0}}}
 ```
 
 Deleted projects return 404. Failed dependency checks abort writes with 500. Inactive and deleted projects cannot receive new assignments.
@@ -102,7 +102,7 @@ Deleted projects return 404. Failed dependency checks abort writes with 500. Ina
 1. Add an indexed project_id foreign key with NO ACTION. Validate projectAccess and scope every query by authorized UUID.
 2. Before inserting or moving data, call `await lockActiveProjects(manager, [projectId])` from `src/services/project.service.ts` within the write transaction. Keep the lock through commit. A foreign key alone cannot protect soft deletion.
 3. Add a grouped reader to `sources` in `src/services/project-usage.service.ts`. Return projectId and count per requested project, selecting 1 per group when detailed is false. Include inactive, archived, completed and recoverable rows using withDeleted() where relevant. Exclude audit-only entries. Propagate query failures.
-4. Add database lifecycle and concurrency tests. Only user assignments exist today. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
+4. Add database lifecycle and concurrency tests. User assignments and retained project passwords both block deletion and deactivation. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
 
 ## 5. Postman workflow
 
@@ -288,3 +288,57 @@ when new defaults are required.
   Match the Nginx upstream port and run `sudo nginx -t`.
 - **401 or 403** — Log in again and verify the active role. Select the
   correct Postman profile and ensure the Bearer token was saved.
+
+## 10. Password Category Master and Password Management
+
+Categories are global. Each project_passwords row references one project and one password_categories row by UUID. Foreign keys use NO ACTION. The service locks access, the active project and any target category in the write transaction before it creates or reassigns credentials. Category deletion and deactivation check all projects. Project Master checks user assignments and passwords. Both include inactive and recoverable soft-deleted credentials. A dependency returns 409 even for Super Admin. Check failures abort the write. Renames preserve IDs, ciphertext, recipients and ownership. No purge or restore API exists.
+
+### Setup and deployment
+
+1. Follow sections 1–3 to install with `npm install` and select the profile in `.env`. Run `npm run database` for schema only and `npm run seeders` for menu grants and initial categories Gmail, SOP and Cprocket. Stable seed keys preserve deliberate renames and deletions. No account credentials are seeded in this module.
+2. Generate a separate 32-byte key for each environment in a private terminal with `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))"`. Deliver it via a secret manager or the protected profile file. Process variables override profile encryption settings. Never put keys in source control, shell history, logs, Postman or the database. Keep them separate from JWT, SMTP, admin and database secrets.
+3. Set `PASSWORD_ENCRYPTION_ACTIVE_KEY_VERSION=v1` and populate `PASSWORD_ENCRYPTION_KEY_V1` with the generated standard base64 value. Missing or malformed required key material returns 503 during encryption or decryption. Other modules and masked reads remain available. Login hashing stays on bcrypt.
+4. Run `npm run dev` locally. For a VPS use `npm run build` then `npm start`. Follow section 8. Keep the server loopback-only. Terminate HTTPS at the trusted proxy and overwrite X-Forwarded-Proto. Stage requires secure requests on these routes. Disable request and response body capture, database parameter logging, tracing payloads and proxy caching. Keep credentials out of URLs.
+5. Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`. Section 7 enables the real SQL Server suite. Use a fresh disposable database each run with a test-only v1 key and a test account. The suite changes seed data and temporarily adds audit constraints to simulate write failures. Without PMS_TEST_DIR, the database suite skips. Unit tests use real AES-GCM with mock nonce storage.
+
+### Encryption and recovery
+
+AES-256-GCM uses a random 12-byte IV, a 16-byte authentication tag and authenticated project and credential UUIDs. Only reveal selects encrypted fields. Normal responses use eight asterisks. The password_nonces table reserves each IV by SHA-256 key fingerprint, including after replacement. Writes stop at one million committed encryptions per key. Monitor counts grouped by fingerprint, rotate ahead of the limit and never share keys across databases. Preserve this table with the database.
+
+For rotation, provision a fresh PASSWORD_ENCRYPTION_KEY_V2 on every server while retaining V1. Set the active version to v2 and restart all instances. New and replaced passwords use v2. Inventory versions with `SELECT key_version, COUNT(*) FROM project_passwords GROUP BY key_version`. To re-encrypt an active record, an authorized operator can reveal it and immediately submit the unchanged value through the stored-password endpoint using a trusted client with logging disabled. This updates passwordUpdatedAt and audits both operations. There is no bulk export or background re-encryption. Retain old keys for inactive and deleted rows and every backup that requires them. Back keys up separately with restricted, audited access and test restoration in isolation. After restoring an older database snapshot, provision a fresh active version before accepting writes. Lost keys cannot be recovered from ciphertext.
+
+### Authorization and usage
+
+The existing permission catalog supplies settings.password_categories and project.passwords. Each needs view plus the applicable create, edit, delete, change_status or reveal action. Stored-password replacement requires edit. Only Super Admin gets the global category counts and project-wide audit feed. Project Master administrators see aggregate project dependencies. Password Management users may read the category dropdown. Other credential operations require an active project in the live assignment list or Super Admin access. Recipient tracking grants no permissions and sends no messages.
+
+Send a bearer token to the following paths under `/api/v1`. Each reveal, stored-password replacement and credential deletion requires the caller's own application login password in currentPassword, including for Super Admin. Verification applies only to that request. No reusable verification window or separate endpoint exists. Pass the JSON body through the proxy even for DELETE. Each process limits these operations collectively to 20 attempts per user per five minutes and reveals to 10 per credential per five minutes. Use a shared limiter before scaling across workers. Reveal returns data.password only after authentication, tag verification and audit commit. Responses prohibit caching. Replacement changes only the stored value.
+
+| Method | Path | Operation | Body fields |
+| --- | --- | --- | --- |
+| POST | `/password-categories` | Create Category | `name` |
+| GET | `/password-categories` | Get All Categories | — |
+| GET | `/password-categories/:id` | Get Category Details | — |
+| PATCH | `/password-categories/:id` | Update Category | `name` |
+| DELETE | `/password-categories/:id` | Delete Category | — |
+| PATCH | `/password-categories/:id/status` | Change Category Status | `isActive` |
+| GET | `/password-categories/dropdown` | Category Dropdown | — |
+| GET | `/password-categories/:id/usage` | Check Category Usage | — |
+| POST | `/projects/:projectId/passwords` | Create Credential | `categoryId`, `username`, `password`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo`, `forwardedTo` |
+| GET | `/projects/:projectId/passwords` | Get All Credentials | — |
+| GET | `/projects/:projectId/passwords/:id` | Get Credential Details | — |
+| PATCH | `/projects/:projectId/passwords/:id` | Update Credential | `categoryId`, `username`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo`, `forwardedTo` |
+| DELETE | `/projects/:projectId/passwords/:id` | Delete Credential | `currentPassword` |
+| POST | `/projects/:projectId/passwords/:id/reveal` | Reveal Password | `currentPassword` |
+| PATCH | `/projects/:projectId/passwords/:id/password` | Change Stored Password | `currentPassword`, `newPassword` |
+| PATCH | `/projects/:projectId/passwords/:id/status` | Change Credential Status | `isActive` |
+| GET | `/projects/:projectId/passwords/:id/history` | Credential History | — |
+| GET | `/projects/:projectId/users/dropdown` | Project Users Dropdown | — |
+| GET | `/projects/:projectId/password-audit-logs` | Password Audit Logs | — |
+
+Create requires categoryId, username and password. Other metadata is optional. Usernames are trimmed, case-sensitive and unique within each project and category for non-deleted rows. Passwords retain whitespace and Unicode, with 1–1024 code points. Category names use normalized spacing and case-insensitive uniqueness, including inactive and deleted names. Status requires a JSON boolean. Metadata edits preserve omitted fields. Send null to clear accessAs or comments. Keep passwords, OTPs, seeds and recovery codes out of all metadata. Two-factor status is ENABLED, DISABLED or UNKNOWN.
+
+Access and forwarding arrays each accept up to 100 distinct objects containing either an active project userId or an externalName up to 150 characters. Send [] to clear one group. The same person can appear in both groups. password_recipients tracks the current groups. Append-only password_audit_logs records actors, events, field names, timestamps and recipient counts. Denied sensitive operations omit project and credential references. Individual history remains accessible after soft deletion to authorized project users.
+
+Lists accept page, limit (1–100), sortOrder, search and isActive. Categories sort by name, isActive, createdAt or updatedAt. Credentials add categoryId, twoFactorStatus and accessAs filters, search usernames and category names, and support sorting by username, category, accessAs, twoFactorStatus, isActive, passwordUpdatedAt, createdAt or updatedAt. Audit queries accept pagination and sortOrder. Project audit also filters by action, performedBy, passwordId and inclusive ISO datetime bounds from and to.
+
+In [Postman](postman/collection.json), sign in on a disposable profile, set projectId and userId for the same project and supply private dummyCredentialPassword and newDummyCredentialPassword values. Create Category and Create Credential capture passwordCategoryId and passwordId. Test reveal before deactivation or deletion. Never save live responses or export filled environments. The reveal script stores no secrets.

@@ -1,4 +1,5 @@
 import { EntityManager } from 'typeorm';
+import { ProjectPassword } from '../entities/password.entity';
 import { UserProject } from '../entities/user-project.entity';
 import { ApiError } from '../utils/api-error';
 
@@ -7,6 +8,15 @@ type Dependency = (m: EntityManager, ids: string[], detailed: boolean) => Promis
 
 // Register each business relationship here. Include historical rows.
 const sources: Record<string, Dependency> = {
+  passwords: (m, ids, detailed) =>
+    m
+      .createQueryBuilder(ProjectPassword, 'p')
+      .withDeleted()
+      .select('p.projectId', 'projectId')
+      .addSelect(detailed ? 'COUNT(*)' : '1', 'count')
+      .where('p.projectId IN (:...ids)', { ids })
+      .groupBy('p.projectId')
+      .getRawMany(),
   assignedUsers: (m, ids, detailed) =>
     m
       .createQueryBuilder(UserProject, 'link')

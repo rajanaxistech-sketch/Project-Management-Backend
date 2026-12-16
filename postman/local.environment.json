@@ -73,6 +73,30 @@
       "value": "",
       "enabled": true,
       "type": "default"
+    },
+    {
+      "key": "passwordCategoryId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "passwordId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "dummyCredentialPassword",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "newDummyCredentialPassword",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
     }
   ]
 }
