@@ -25,13 +25,11 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   ) {
     status = 409;
     if (/^\/api\/v1\/(settings\/)?projects(?:\/|$)/.test(req.path)) {
-      res
-        .status(409)
-        .json({
-          success: false,
-          message: 'Project name already exists.',
-          code: 'PROJECT_ALREADY_EXISTS',
-        });
+      res.status(409).json({
+        success: false,
+        message: 'Project name already exists.',
+        code: 'PROJECT_ALREADY_EXISTS',
+      });
       return;
     }
     message = 'Record already exists';
