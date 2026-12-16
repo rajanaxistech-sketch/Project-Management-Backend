@@ -1,23 +1,42 @@
-import { EntityManager } from 'typeorm';
+import { EntityManager, In } from 'typeorm';
 import { source } from '../database/data-source';
 import { ProjectPassword as Credential, PasswordAudit } from '../entities/password.entity';
 import { User } from '../entities/user.entity';
 import { UserProject } from '../entities/user-project.entity';
-import { SYSTEM } from '../constants/permissions';
 import { Query, AuditQuery } from '../validators/password.validator';
 import { term } from '../utils/pagination';
 import { ApiError } from '../utils/api-error';
+
+export type UserSummary = { id: string; name: string; email: string };
+
+export async function resolveUsers(
+  m: EntityManager,
+  ids: (string | null | undefined)[],
+): Promise<Map<string, UserSummary>> {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const map = new Map<string, UserSummary>();
+  if (!unique.length) return map;
+  const rows = await m.find(User, {
+    select: { id: true, name: true, email: true },
+    where: { id: In(unique) },
+    withDeleted: true,
+  });
+  for (const u of rows) {
+    map.set(u.id.toLowerCase(), { id: u.id, name: u.name, email: u.email });
+  }
+  return map;
+}
 
 export function projectUsers(m: EntityManager, projectId: string) {
   return m
     .createQueryBuilder(User, 'u')
     .select(['u.id', 'u.name'])
     .innerJoin('u.role', 'r')
-    .leftJoin(UserProject, 'link', 'link.userId=u.id AND link.projectId=:projectId', { projectId })
-    .where(
-      'u.isActive=:active AND r.isActive=:active AND (link.userId IS NOT NULL OR (r.isSystemRole=:active AND r.systemKey=:system))',
-      { active: true, system: SYSTEM },
-    )
+    .innerJoin(UserProject, 'link', 'link.userId=u.id AND link.projectId=:projectId', { projectId })
+    .where('u.isActive=:active AND r.isActive=:active AND r.isSystemRole=:system', {
+      active: true,
+      system: false,
+    })
     .orderBy('u.name');
 }
 export async function credential(
@@ -76,12 +95,17 @@ export async function auditPage(projectId: string, q: AuditQuery) {
     .skip((q.page - 1) * q.limit)
     .take(q.limit)
     .getManyAndCount();
+  const userMap = await resolveUsers(
+    source.manager,
+    rows.map((r) => r.createdBy),
+  );
   return {
     total,
     data: rows.map(({ id, action, createdBy, createdAt, passwordId, changedFields, counts }) => ({
       id,
       action,
       performedBy: createdBy,
+      performedByUser: createdBy ? (userMap.get(createdBy.toLowerCase()) ?? null) : null,
       performedAt: createdAt,
       passwordId,
       changedFields,

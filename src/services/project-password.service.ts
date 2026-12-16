@@ -20,6 +20,7 @@ import {
   credentials,
   projectUsers,
   auditPage,
+  resolveUsers,
 } from '../repositories/password.repository';
 
 export const menu = 'project.passwords.';
@@ -69,16 +70,27 @@ export async function list(a: Access, projectId: string, q: Query) {
 export async function details(a: Access, projectId: string, id: string) {
   const p = await credential(source.manager, projectId, id, 'read');
   const recipients = await source.manager.findBy(Recipient, { passwordId: p.id });
+  const userMap = await resolveUsers(source.manager, [
+    p.createdBy,
+    p.updatedBy,
+    ...recipients.map((r) => r.userId),
+  ]);
   const group = (type: string) =>
     recipients
       .filter((r) => r.recipientType === type)
-      .map((r) => (r.userId ? { userId: r.userId } : { externalName: r.externalName }));
+      .map((r) => {
+        if (!r.userId) return { externalName: r.externalName };
+        const user = userMap.get(r.userId.toLowerCase());
+        return user ? { userId: r.userId, name: user.name, email: user.email } : { userId: r.userId };
+      });
   return {
     ...dto(a, p),
     project: checkProject(a, projectId),
     comments: p.comments,
     createdBy: p.createdBy,
+    createdByUser: p.createdBy ? (userMap.get(p.createdBy.toLowerCase()) ?? null) : null,
     updatedBy: p.updatedBy,
+    updatedByUser: p.updatedBy ? (userMap.get(p.updatedBy.toLowerCase()) ?? null) : null,
     accessGivenTo: group('ACCESS_GIVEN_TO'),
     forwardedTo: group('FORWARDED_TO'),
   };

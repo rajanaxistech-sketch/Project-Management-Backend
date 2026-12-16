@@ -11,6 +11,7 @@ import { adminWrite } from './access.service';
 import { actions } from './project-usage.service';
 import { ApiError } from '../utils/api-error';
 import { term } from '../utils/pagination';
+import { resolveUsers } from '../repositories/password.repository';
 
 export const menu = 'settings.password_categories.';
 export async function getPasswordCategoryUsage(m: EntityManager, ids: string[]) {
@@ -59,8 +60,18 @@ export async function findCategory(m: EntityManager, id: string, lock = false) {
 export async function details(a: Access, id: string, usage = false) {
   const c = await findCategory(source.manager, id);
   const counts = await getPasswordCategoryUsage(source.manager, [id]);
+  if (usage) {
+    return {
+      categoryId: id,
+      categoryName: c.name,
+      ...flags(a, c, counts.get(id)!),
+    };
+  }
+  const userMap = await resolveUsers(source.manager, [c.createdBy, c.updatedBy]);
   return {
-    ...(usage ? { categoryId: id, categoryName: c.name } : info(c)),
+    ...info(c),
+    createdByUser: c.createdBy ? (userMap.get(c.createdBy.toLowerCase()) ?? null) : null,
+    updatedByUser: c.updatedBy ? (userMap.get(c.updatedBy.toLowerCase()) ?? null) : null,
     ...flags(a, c, counts.get(id)!),
   };
 }
