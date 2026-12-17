@@ -69,6 +69,27 @@ test('Postman covers the approved endpoints and both profiles', () => {
       'GET /projects/:id/password-audit-logs',
     ],
   );
+  expected.push(
+    ...[
+      'POST /projects/:id/content-calendar',
+      'GET /projects/:id/content-calendar',
+      'GET /projects/:id/content-calendar/{{contentId}}',
+      'PATCH /projects/:id/content-calendar/{{contentId}}',
+      'DELETE /projects/:id/content-calendar/{{contentId}}',
+      'PATCH /projects/:id/content-calendar/{{contentId}}/status',
+      'PATCH /projects/:id/content-calendar/{{contentId}}/reschedule',
+      'GET /projects/:id/content-calendar/calendar',
+      'GET /projects/:id/content-calendar/summary',
+      'GET /projects/:id/content-calendar/dropdowns',
+      'PATCH /projects/:id/content-calendar/bulk/status',
+      'DELETE /projects/:id/content-calendar/bulk/delete',
+      'GET /projects/:id/content-calendar/excel/template',
+      'POST /projects/:id/content-calendar/excel/preview',
+      'POST /projects/:id/content-calendar/excel/import',
+      'POST /projects/:id/content-calendar/excel/import',
+      'GET /projects/:id/content-calendar/excel/export',
+    ],
+  );
   assert.deepEqual(paths.sort(), expected.sort());
   for (const i of requests) {
     assert.ok(i.request.description && i.response.length);

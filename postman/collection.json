@@ -3880,7 +3880,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Project Usage Check\",\n  \"data\": {\n    \"projectId\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"projectName\": \"Studio North\",\n    \"isInUse\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canDeactivate\": true,\n    \"canChangeStatus\": true,\n    \"dependencies\": {\n      \"assignedUsers\": 0\n    },\n    \"totalDependencies\": 0\n  }\n}"
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Project Usage Check\",\n  \"data\": {\n    \"projectId\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"projectName\": \"Studio North\",\n    \"isInUse\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canDeactivate\": true,\n    \"canChangeStatus\": true,\n    \"dependencies\": {\n      \"assignedUsers\": 0,\n      \"passwords\": 0,\n      \"contentCalendar\": 0\n    },\n    \"totalDependencies\": 0\n  }\n}"
                 }
               ]
             },
@@ -3969,7 +3969,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deactivated because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1\n    },\n    \"totalDependencies\": 1\n  }\n}"
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deactivated because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1,\n      \"passwords\": 0,\n      \"contentCalendar\": 0\n    },\n    \"totalDependencies\": 1\n  }\n}"
                 }
               ]
             },
@@ -4028,7 +4028,7 @@
                       "value": "application/json"
                     }
                   ],
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deleted because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1\n    },\n    \"totalDependencies\": 1\n  }\n}"
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deleted because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1,\n      \"passwords\": 0,\n      \"contentCalendar\": 0\n    },\n    \"totalDependencies\": 1\n  }\n}"
                 }
               ]
             }
@@ -5832,6 +5832,803 @@
                   "code": 403,
                   "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
                   "_postman_previewlanguage": "json"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "Content Calendar",
+          "item": [
+            {
+              "name": "Create Content",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar",
+                "description": "Create Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publishDate\": \"2026-12-15\",\n  \"publishTime\": \"12:30\",\n  \"timezone\": \"Europe/London\",\n  \"platform\": \"INSTAGRAM\",\n  \"format\": \"STATIC\",\n  \"focus\": \"Full range\",\n  \"headline\": \"What's your type?\",\n  \"businessGoal\": \"Learn which format shoppers prefer.\",\n  \"measureAfter7Days\": \"Comments by format\",\n  \"status\": \"CHECK_BRIEF\",\n  \"caption\": \"Explore the range.\",\n  \"hashtags\": \"#Wellness\",\n  \"link\": \"https://drive.google.com/\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                      "if (pm.response.code === 201) pm.environment.set(\"contentId\",pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 201,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Create Content\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Conflict",
+                  "code": 409,
+                  "status": "Conflict",
+                  "body": "{\n  \"success\": false,\n  \"code\": \"CONTENT_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Bad Request",
+                  "code": 400,
+                  "status": "Bad Request",
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_PUBLISH_TIME\",\n  \"message\": \"Validation failed\",\n  \"errors\": [\n    {\n      \"field\": \"publishTime\",\n      \"message\": \"Invalid time\"\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get All Content",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar?page=1&limit=10&sortBy=publishDate&sortOrder=ASC&platform=INSTAGRAM",
+                "description": "Get All Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Get All Content\",\n  \"data\": [\n    {\n      \"publishDate\": \"2026-12-15\",\n      \"publishTime\": \"12:30\",\n      \"timezone\": \"Europe/London\",\n      \"platform\": \"INSTAGRAM\",\n      \"format\": \"STATIC\",\n      \"focus\": \"Full range\",\n      \"headline\": \"What's your type?\",\n      \"businessGoal\": \"Learn which format shoppers prefer.\",\n      \"measureAfter7Days\": \"Comments by format\",\n      \"status\": \"CHECK_BRIEF\",\n      \"caption\": \"Explore the range.\",\n      \"hashtags\": \"#Wellness\",\n      \"link\": \"https://drive.google.com/\",\n      \"projectId\": \"{{projectId}}\",\n      \"id\": \"{{contentId}}\",\n      \"source\": \"MANUAL\",\n      \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n      \"reviewDate\": null,\n      \"isReviewDue\": false,\n      \"isOverdue\": false,\n      \"canEdit\": true,\n      \"canDelete\": true,\n      \"canReschedule\": true\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalPages\": 1\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get Content Details",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                "description": "Get Content Details for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Get Content Details\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Content",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                "description": "Update Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"caption\": \"New caption\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Update Content\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"New caption\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Delete Content",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                "description": "Delete Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Delete Content\",\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Content Status",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/status",
+                "description": "Update Content Status for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"status\": \"READY\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Update Content Status\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"READY\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Reschedule Content",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/reschedule",
+                "description": "Reschedule Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"publishDate\": \"2026-12-20\",\n  \"publishTime\": \"15:30\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Reschedule Content\",\n  \"data\": {\n    \"publishDate\": \"2026-12-20\",\n    \"publishTime\": \"15:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-20T15:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Calendar View",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/calendar?fromDate={{fromDate}}&toDate={{toDate}}",
+                "description": "Calendar View for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Calendar View\",\n  \"data\": [\n    {\n      \"date\": \"2026-12-15\",\n      \"total\": 1,\n      \"contents\": [\n        {\n          \"publishDate\": \"2026-12-15\",\n          \"publishTime\": \"12:30\",\n          \"timezone\": \"Europe/London\",\n          \"platform\": \"INSTAGRAM\",\n          \"format\": \"STATIC\",\n          \"focus\": \"Full range\",\n          \"headline\": \"What's your type?\",\n          \"businessGoal\": \"Learn which format shoppers prefer.\",\n          \"measureAfter7Days\": \"Comments by format\",\n          \"status\": \"CHECK_BRIEF\",\n          \"caption\": \"Explore the range.\",\n          \"hashtags\": \"#Wellness\",\n          \"link\": \"https://drive.google.com/\",\n          \"projectId\": \"{{projectId}}\",\n          \"id\": \"{{contentId}}\",\n          \"source\": \"MANUAL\",\n          \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n          \"reviewDate\": null,\n          \"isReviewDue\": false,\n          \"isOverdue\": false,\n          \"canEdit\": true,\n          \"canDelete\": true,\n          \"canReschedule\": true\n        }\n      ]\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Content Summary",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/summary?fromDate={{fromDate}}&toDate={{toDate}}",
+                "description": "Content Summary for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Content Summary\",\n  \"data\": {\n    \"totalContent\": 1,\n    \"checkBrief\": 1,\n    \"planned\": 0,\n    \"inProgress\": 0,\n    \"ready\": 0,\n    \"published\": 0,\n    \"cancelled\": 0,\n    \"overdue\": 0,\n    \"upcoming\": 1,\n    \"reviewDue\": 0,\n    \"formats\": {\n      \"static\": 1,\n      \"reel\": 0,\n      \"carousel\": 0\n    }\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Dropdown Values",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/dropdowns",
+                "description": "Dropdown Values for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Dropdown Values\",\n  \"data\": {\n    \"formats\": [\n      {\n        \"value\": \"STATIC\",\n        \"label\": \"Static\"\n      },\n      {\n        \"value\": \"REEL\",\n        \"label\": \"Reel\"\n      },\n      {\n        \"value\": \"CAROUSEL\",\n        \"label\": \"Carousel\"\n      }\n    ],\n    \"statuses\": [\n      {\n        \"value\": \"CHECK_BRIEF\",\n        \"label\": \"Check Brief\"\n      },\n      {\n        \"value\": \"PLANNED\",\n        \"label\": \"Planned\"\n      },\n      {\n        \"value\": \"IN_PROGRESS\",\n        \"label\": \"In Progress\"\n      },\n      {\n        \"value\": \"READY\",\n        \"label\": \"Ready\"\n      },\n      {\n        \"value\": \"PUBLISHED\",\n        \"label\": \"Published\"\n      },\n      {\n        \"value\": \"CANCELLED\",\n        \"label\": \"Cancelled\"\n      }\n    ],\n    \"platforms\": [\n      {\n        \"value\": \"INSTAGRAM\",\n        \"label\": \"Instagram\"\n      }\n    ],\n    \"defaultTimezone\": \"Europe/London\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Bulk Status Update",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/status",
+                "description": "Bulk Status Update for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ],\n  \"status\": \"READY\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Status Update\",\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Bulk Delete",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/delete",
+                "description": "Bulk Delete for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ]\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "status": "Success",
+                  "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Delete\",\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Forbidden",
+                  "code": 403,
+                  "status": "Forbidden",
+                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Excel Management",
+              "item": [
+                {
+                  "name": "Download Excel Template",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/template",
+                    "description": "Use Send and Download to save the XLSX response."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"XLSX\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Forbidden",
+                      "code": 403,
+                      "status": "Forbidden",
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                      "_postman_previewlanguage": "json"
+                    }
+                  ]
+                },
+                {
+                  "name": "Preview Excel",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                    "description": "In Body > form-data select a local .xlsx for file. Preview first. Re-select it to import. Confirm scheduled publication only for verified historical records.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "timezone",
+                          "value": "Europe/London",
+                          "type": "text"
+                        },
+                        {
+                          "key": "platform",
+                          "value": "INSTAGRAM",
+                          "type": "text"
+                        },
+                        {
+                          "key": "confirmScheduledPublication",
+                          "value": "false",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "code": 200,
+                      "status": "Success",
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Preview Excel\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"invalidRows\": 0,\n    \"duplicateRows\": 0,\n    \"errors\": [],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"canImport\": true,\n    \"preview\": [\n      {\n        \"rowNumber\": 7,\n        \"publishDate\": \"2026-12-15\",\n        \"publishTime\": \"12:30\",\n        \"timezone\": \"Europe/London\",\n        \"platform\": \"INSTAGRAM\",\n        \"format\": \"STATIC\",\n        \"focus\": \"Full range\",\n        \"headline\": \"What's your type?\",\n        \"businessGoal\": \"Learn which format shoppers prefer.\",\n        \"measureAfter7Days\": \"Comments by format\",\n        \"status\": \"CHECK_BRIEF\",\n        \"caption\": \"Explore the range.\",\n        \"hashtags\": \"#Wellness\",\n        \"link\": \"https://drive.google.com/\",\n        \"validationStatus\": \"VALID\"\n      }\n    ]\n  }\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Forbidden",
+                      "code": 403,
+                      "status": "Forbidden",
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Bad Request",
+                      "code": 400,
+                      "status": "Bad Request",
+                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid, encrypted or unsupported XLSX workbook.\"\n}",
+                      "_postman_previewlanguage": "json"
+                    }
+                  ]
+                },
+                {
+                  "name": "Import All Records",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
+                    "description": "In Body > form-data select a local .xlsx for file. Preview first. Re-select it to import. Confirm scheduled publication only for verified historical records.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "timezone",
+                          "value": "Europe/London",
+                          "type": "text"
+                        },
+                        {
+                          "key": "platform",
+                          "value": "INSTAGRAM",
+                          "type": "text"
+                        },
+                        {
+                          "key": "confirmScheduledPublication",
+                          "value": "false",
+                          "type": "text"
+                        },
+                        {
+                          "key": "importMode",
+                          "value": "ALL_OR_NOTHING",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "code": 200,
+                      "status": "Success",
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Import All Records\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"invalidRows\": 0,\n    \"duplicateRows\": 0,\n    \"errors\": [],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 1,\n    \"skippedRows\": 0\n  }\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Forbidden",
+                      "code": 403,
+                      "status": "Forbidden",
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Bad Request",
+                      "code": 400,
+                      "status": "Bad Request",
+                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid, encrypted or unsupported XLSX workbook.\"\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Unprocessable Entity",
+                      "code": 422,
+                      "status": "Unprocessable Entity",
+                      "body": "{\n  \"success\": false,\n  \"code\": \"EXCEL_NO_VALID_RECORDS\",\n  \"message\": \"Import rejected.\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 0,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 0,\n    \"errors\": [\n      {\n        \"rowNumber\": 7,\n        \"field\": \"format\",\n        \"message\": \"Invalid format\"\n      }\n    ],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 0,\n    \"skippedRows\": 1\n  }\n}",
+                      "_postman_previewlanguage": "json"
+                    }
+                  ]
+                },
+                {
+                  "name": "Import Valid Records Only",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
+                    "description": "In Body > form-data select a local .xlsx for file. Preview first. Re-select it to import. Confirm scheduled publication only for verified historical records.",
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "timezone",
+                          "value": "Europe/London",
+                          "type": "text"
+                        },
+                        {
+                          "key": "platform",
+                          "value": "INSTAGRAM",
+                          "type": "text"
+                        },
+                        {
+                          "key": "confirmScheduledPublication",
+                          "value": "false",
+                          "type": "text"
+                        },
+                        {
+                          "key": "importMode",
+                          "value": "VALID_ONLY",
+                          "type": "text"
+                        }
+                      ]
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "code": 200,
+                      "status": "Success",
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Import Valid Records Only\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"invalidRows\": 0,\n    \"duplicateRows\": 0,\n    \"errors\": [],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 1,\n    \"skippedRows\": 0\n  }\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Forbidden",
+                      "code": 403,
+                      "status": "Forbidden",
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Bad Request",
+                      "code": 400,
+                      "status": "Bad Request",
+                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid, encrypted or unsupported XLSX workbook.\"\n}",
+                      "_postman_previewlanguage": "json"
+                    },
+                    {
+                      "name": "Unprocessable Entity",
+                      "code": 422,
+                      "status": "Unprocessable Entity",
+                      "body": "{\n  \"success\": false,\n  \"code\": \"EXCEL_NO_VALID_RECORDS\",\n  \"message\": \"Import rejected.\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 0,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 0,\n    \"errors\": [\n      {\n        \"rowNumber\": 7,\n        \"field\": \"format\",\n        \"message\": \"Invalid format\"\n      }\n    ],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 0,\n    \"skippedRows\": 1\n  }\n}",
+                      "_postman_previewlanguage": "json"
+                    }
+                  ]
+                },
+                {
+                  "name": "Export Excel",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/export?fromDate={{fromDate}}&toDate={{toDate}}&format=STATIC",
+                    "description": "Use Send and Download to save the XLSX response."
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"XLSX\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Forbidden",
+                      "code": 403,
+                      "status": "Forbidden",
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
+                      "_postman_previewlanguage": "json"
+                    }
+                  ]
                 }
               ]
             }

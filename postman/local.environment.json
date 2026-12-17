@@ -97,6 +97,24 @@
       "value": "",
       "enabled": true,
       "type": "secret"
+    },
+    {
+      "key": "fromDate",
+      "value": "2026-12-01",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "toDate",
+      "value": "2027-01-31",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "contentId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
     }
   ]
 }

@@ -70,8 +70,8 @@ module.exports = async function passwordApi({
       username: 'Case.Name',
       password,
       categoryId,
-      accessGivenTo: [{ userId: me.id }, { userId: user.id }],
-      forwardedTo: [{ userId: me.id }, { externalName: 'Partner' }],
+      accessGivenTo: [{ externalName: 'Agency' }, { userId: user.id }],
+      forwardedTo: [{ externalName: 'Agency' }, { externalName: 'Partner' }],
     };
   await post(url, body, 409);
   await patch(category + '/status', { isActive: true });

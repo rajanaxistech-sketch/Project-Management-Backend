@@ -70,7 +70,7 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
   let admin = await login(config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
   const me = (await api('GET', 'auth/me', 200, admin)).data;
   assert.equal(me.tokenVersion, undefined);
-  await api('PATCH', 'users/' + me.id + '/status', 409, admin, { isActive: false });
+  await api('PATCH', 'users/' + me.id + '/status', 403, admin, { isActive: false });
   const roleId = (await api('GET', 'roles', 200, admin)).data.find((r) => r.name === 'MEMBER').id;
   const email = random() + '@example.com',
     password = random(),
@@ -135,8 +135,8 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
     await patch(role, { description: 'Reports' });
     await patch(roles + '/' + me.role.id + '/status', { isActive: false }, 403);
     await api('DELETE', roles + '/' + me.role.id, 403, admin);
-    await api('DELETE', users + '/' + me.id, 409, admin);
-    await put(users + '/' + me.id + '/role', { roleId: r.id }, 409);
+    await api('DELETE', users + '/' + me.id, 403, admin);
+    await put(users + '/' + me.id + '/role', { roleId: r.id }, 403);
     await get(roles + '/dropdown');
     await get('settings/permissions');
     const projects = await get('settings/projects/dropdown');
@@ -235,6 +235,24 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
         await put(role + '/permissions', { permissionKeys });
       }
     });
+    await settings.test('Content Calendar SQL Server, RBAC and XLSX lifecycle', async () => {
+      try {
+        await require('./content-calendar-api')({
+          api,
+          base,
+          admin,
+          me,
+          source,
+          token,
+          role,
+          path,
+          ids,
+        });
+      } finally {
+        await put(role + '/permissions', { permissionKeys });
+        await put(path + '/projects', { projectIds: [ids[0]] });
+      }
+    });
     for (const result of await Promise.all([seed(), seed()])) {
       assert.match(
         result.stdout.replace(/\s+/g, ' '),
@@ -290,37 +308,19 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
     await api('DELETE', role, 200, admin);
     await get(role, admin, 404);
   });
-  await t.test('concurrent requests cannot deactivate both administrators', async () => {
-    const extra = {
+  await t.test('Super Admin creation and concurrent deactivation are forbidden', async () => {
+    await api('POST', 'settings/users', 403, admin, {
       firstName: 'Temporary',
       email: random() + '@example.com',
       password: random(),
       roleId: me.role.id,
-    };
-    const { data: other } = await api('POST', 'settings/users', 201, admin, extra);
-    const token = await login(extra.email, extra.password);
-    const accounts = [
-      { id: other.id, token },
-      { id: me.id, token: admin },
-    ];
-    const results = await Promise.all(
-      accounts.map(({ id, token }) =>
-        fetch(base + 'settings/users/' + id + '/status', {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
-          body: JSON.stringify({ isActive: false }),
-        }),
+    });
+    await Promise.all(
+      [1, 2].map(() =>
+        api('PATCH', 'settings/users/' + me.id + '/status', 403, admin, { isActive: false }),
       ),
     );
-    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
-    const survivor = accounts[results.findIndex((r) => r.status === 409)];
-    if (survivor.id !== me.id) {
-      await api('PATCH', 'settings/users/' + me.id + '/status', 200, survivor.token, {
-        isActive: true,
-      });
-      admin = await login(config.ADMIN_EMAIL, config.ADMIN_PASSWORD);
-    }
-    await api('DELETE', 'settings/users/' + other.id, 200, admin);
+    await api('GET', 'auth/me', 200, admin);
   });
   await api('POST', 'auth/logout', 200, admin);
   await api('GET', 'auth/me', 401, admin);

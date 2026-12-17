@@ -92,7 +92,7 @@ Try `GET /api/v1/projects?page=1&limit=10&search=studio&isActive=true&sortBy=cre
 PATCH the project with `{"name":"Studio UK"}` even when assigned. Send `{"isActive":false}` to its status endpoint to deactivate or true to reactivate. Every retained user_projects row blocks deletion and deactivation, even for Super Admin. A conflict returns HTTP 409 as in this abbreviated example.
 
 ```json
-{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1,"passwords":0}}}
+{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1,"passwords":0,"contentCalendar":0}}}
 ```
 
 Deleted projects return 404. Failed dependency checks abort writes with 500. Inactive and deleted projects cannot receive new assignments.
@@ -102,7 +102,7 @@ Deleted projects return 404. Failed dependency checks abort writes with 500. Ina
 1. Add an indexed project_id foreign key with NO ACTION. Validate projectAccess and scope every query by authorized UUID.
 2. Before inserting or moving data, call `await lockActiveProjects(manager, [projectId])` from `src/services/project.service.ts` within the write transaction. Keep the lock through commit. A foreign key alone cannot protect soft deletion.
 3. Add a grouped reader to `sources` in `src/services/project-usage.service.ts`. Return projectId and count per requested project, selecting 1 per group when detailed is false. Include inactive, archived, completed and recoverable rows using withDeleted() where relevant. Exclude audit-only entries. Propagate query failures.
-4. Add database lifecycle and concurrency tests. User assignments and retained project passwords both block deletion and deactivation. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
+4. Add database lifecycle and concurrency tests. User assignments, retained project passwords and calendar records block deletion and deactivation. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
 
 ## 5. Postman workflow
 
@@ -342,3 +342,86 @@ Access and forwarding arrays each accept up to 100 distinct objects containing e
 Lists accept page, limit (1–100), sortOrder, search and isActive. Categories sort by name, isActive, createdAt or updatedAt. Credentials add categoryId, twoFactorStatus and accessAs filters, search usernames and category names, and support sorting by username, category, accessAs, twoFactorStatus, isActive, passwordUpdatedAt, createdAt or updatedAt. Audit queries accept pagination and sortOrder. Project audit also filters by action, performedBy, passwordId and inclusive ISO datetime bounds from and to.
 
 In [Postman](postman/collection.json), sign in on a disposable profile, set projectId and userId for the same project and supply private dummyCredentialPassword and newDummyCredentialPassword values. Create Category and Create Credential capture passwordCategoryId and passwordId. Test reveal before deactivation or deletion. Never save live responses or export filled environments. The reveal script stores no secrets.
+
+## 11. Content Calendar
+
+Use Project Management ? Content Calendar to plan posts, track publication and check seven-day reviews. The API does not publish to Instagram, contact linked sites, collect metrics or run scheduled jobs.
+
+### Setup and access
+
+Run `npm install` with Node 22.13 or newer. Select the existing environment in `.env` and configure its database, JWT and application settings as described in sections 1?3. There are no calendar secrets or additional environment variables. Run `npm run database` on the intended database after backup. Local SQL Server uses the guarded loopback synchronizer or migrations according to `LOCAL_DB_SYNCHRONIZE`. PostgreSQL uses migrations. The new migration is `1797724800000-ContentCalendar` on each driver. Run `npm run seeders` explicitly to reconcile menus and Super Admin mappings. Schema setup never seeds data. No sample posts are inserted. Use `npm run dev` locally or `npm run build` followed by `npm start`.
+
+Send a bearer token to `/api/v1/projects/:projectId/content-calendar`. The same endpoints are mounted at `/api/projects/:projectId/content-calendar`. Use UUIDs for both project and content IDs. Every request requires the existing `project.content_calendar.view` grant and an active project in the caller's scope. Super Admin has all active projects. Other accounts need assignment. The table shows extra grants under the same menu. Writes recheck access inside the existing access transaction and lock the project. No new role mappings or permission model are needed.
+
+| Method | Path relative to base | Extra grant | Result |
+|---|---|---|---|
+| POST | / | create | Create a manual record (201) |
+| GET | / | ? | Filtered page and pagination metadata |
+| GET | /:id | ? | Record, review and action flags |
+| PATCH | /:id | edit | Change descriptive fields only |
+| DELETE | /:id | delete | Soft delete with actor |
+| PATCH | /:id/status | change_status | Change status and record publication |
+| PATCH | /:id/reschedule | edit | Change local date and time, optionally timezone |
+| GET | /calendar | ? | Chronological groups by local date, inclusive fromDate and toDate required, at most 93 days |
+| GET | /summary | ? | Counts by status and format, overdue, upcoming and due for review |
+| GET | /dropdowns | ? | Values, labels and default timezone |
+| GET | /excel/template | ? | Blank formatted workbook |
+| POST | /excel/preview | create | Read-only validation and duplicate report |
+| POST | /excel/import | create | Transactional import |
+| GET | /excel/export | ? | Chronological workbook of filtered records |
+| PATCH | /bulk/status | change_status | Update a set of records atomically |
+| DELETE | /bulk/delete | delete | Soft delete a set atomically |
+
+### Scheduling and storage
+
+A minimal POST body is shown below.
+
+```json
+{
+  "publishDate": "2026-12-15",
+  "publishTime": "12:30",
+  "format": "STATIC",
+  "focus": "Full range",
+  "headline": "What's your type?"
+}
+```
+
+The `content_calendars` table extends the managed base with a UUID, audit timestamps and creator/updater references. It stores the restricted project foreign key, DATE and TIME, timezone, UTC scheduled and actual publication instants, platform, source, the fields below, a headline hash, and soft deletion time and actor. Project, schedule, local date/time, status, format and deletion indexes support filtering. Project Master reports `dependencies.contentCalendar` alongside passwords and assigned users. Even cancelled, historical and recoverable deleted content blocks deletion and deactivation. Renaming preserves the project ID.
+
+The server derives `projectId` from the route and audit actors from the session. Manual and Excel inputs use the same strict schema. The only platform is `INSTAGRAM`. Source is `MANUAL` or `EXCEL`. A filtered unique index covers project, platform, UTC instant and the SHA-256 hash of the trimmed, whitespace-collapsed, lowercase headline for non-deleted rows. Display text is preserved. Different headlines may share a time. Create, update and reschedule conflicts return 409 with `CONTENT_ALREADY_EXISTS`.
+
+Use an IANA zone, default `Europe/London`. Local schedules handle GMT and British Summer Time independently of the server timezone. A missing spring clock time fails validation. A repeated autumn time uses the earlier instant. Rescheduling without timezone retains the existing zone. Historical records are permitted.
+
+Working statuses are `CHECK_BRIEF`, `PLANNED` (default), `IN_PROGRESS` and `READY`. Use a status body such as `{"status":"PUBLISHED","publishedAt":"2026-01-09T10:30:00Z"}`. Publication defaults to now and forbids future actual timestamps. It preserves the schedule and locks both the status and actual timestamp. Descriptive edits remain available. `CANCELLED` retains the row. A past schedule is overdue only while working. Publication never happens automatically. The review date is seven calendar days after the actual local publication date. Review becomes due at the start of that date. The API computes `reviewDate`, `isReviewDue` and `isOverdue` at read time.
+
+Filter by `format`, `source`, `status`, `platform`, `isOverdue`, `fromDate`, `toDate` or `search` (focus, headline, business goal, caption and hashtags). Page numbers start at 1. The default limit is 10 and maximum is 100. Sort by publishDate, publishTime, scheduledAt, createdAt, updatedAt, status, format, focus or headline using ASC or DESC. Default order is date, time, UUID. Bulk bodies take `ids` with 1?100 UUIDs and, for status changes, the same publication fields as the individual endpoint. IDs are deduplicated. Missing, deleted or foreign records fail the entire request.
+
+### Excel and Postman
+
+Import `postman/collection.json` and the matching local or stage environment. Log in, set `projectId`, `fromDate` and `toDate`, then open Project Management ? Content Calendar. Create Content captures `contentId`. For Excel Management use Send and Download for the template. Fill the **Content Calendar** sheet starting at row 7. Keep all eleven headers, even if optional fields are blank.
+
+| Column | Header | Field | Input |
+|---|---|---|---|
+| B | Publish date | publishDate | Required, API YYYY-MM-DD |
+| C | UK time | publishTime | Required, API HH:mm |
+| D | Format | format | STATIC, REEL or CAROUSEL |
+| E | Focus | focus | Required, trimmed, 255 characters |
+| F | Headline or opening line | headline | Required, 1000 characters |
+| G | Business goal | businessGoal | Optional, 2000 characters |
+| H | Measure after 7 days | measureAfter7Days | Optional criteria, 1000 characters |
+| I | Status | status | Blank defaults to PLANNED |
+| J | Caption | caption | Optional, 10000 characters including line breaks |
+| K | Hashtags | hashtags | Optional, 5000 characters |
+| L | Link | link | Optional HTTP or HTTPS target, 2048 characters |
+
+1. Select **Preview Excel** ? Body ? form-data ? file ? Select Files. Choose one local XLSX. Supply timezone and platform as text. The parser prefers the visible Content Calendar sheet, otherwise the first visible sheet with matching headers in rows 1?20. The original B6 layout and reordered first-row headers work. Case, line breaks and repeated header spaces are normalized. Duplicate and missing headers fail. Titles and blank rows are ignored.
+2. Use Excel dates (1900 or 1904 system), numeric serials, `Tue 15 Dec 26`, `15 Dec 2026`, `15/12/2026` or ISO dates. Weekdays must match. Two-digit years mean 2000?2099. Time cells, day fractions, `07:45` and `6:30 PM` are supported at minute precision. Format and status labels accept spaces or underscores and mixed case. Hyperlinks use their target URLs.
+3. Check the actual row numbers, errors, warnings and counts. Each row is VALID, INVALID or DUPLICATE. Preview makes no writes. For a PUBLISHED row the eleven columns lack the actual instant. Only set `confirmScheduledPublication=true` if the scheduled instant is correct and in the past. If the actual time is available, append an optional **Published at** column with ISO 8601 text including Z or an offset. When this column exists all published rows must supply it. Alternatively enter the actual publication manually. Preview warns about this assumption.
+4. Select the same file again for import. The API reparses it, rechecks access and compares against both the file and database. Default `ALL_OR_NOTHING` rejects the entire file on any error or duplicate. Explicit `VALID_ONLY` skips those rows and reports counts. Neither overwrites records. Zero eligible rows fail with 422. A database failure rolls back all batches.
+5. Export applies listing filters without pagination. Narrow filters if more than 1000 records match. Text is written literally, including formula-like captions. Export preserves local date and wall time. The original columns omit IDs, audit data, source, actual publication, timezone, platform and derived flags. Reimport with the corresponding timezone. Separate mixed-zone rows before reimport. Reimport into the same project reports duplicates.
+
+Uploads are memory-only. Limits are 5 MiB compressed, 24 MiB expanded, 256 archive entries, 10 sheets, 64 columns, 1020 physical rows per sheet, 40000 cells across sheets and 1000 data rows. Use a plain workbook without passwords, macros, embedded binaries or formula cells. Unsupported uploads return 415, oversized uploads 413, malformed workbooks 400 and rejected data imports 422. No external resources are fetched.
+
+### Verification
+
+Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`. The calendar unit and Excel suites generate workbooks in memory. The live lifecycle test uses the dedicated fresh SQL Server profile from section 7 with `PMS_TEST_DIR` set. It exercises all routes, live grants, project dependencies, concurrency and rollback using a temporary check constraint. The integration suite skips when the test profile is absent. Never point it at a shared database.

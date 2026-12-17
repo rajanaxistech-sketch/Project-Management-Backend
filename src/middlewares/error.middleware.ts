@@ -50,6 +50,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   } else console.error(req.method, 'Request failed');
   const code =
     (err instanceof ApiError && err.code) ||
+    (status >= 500 && res.locals.importingCalendar ? 'EXCEL_IMPORT_FAILED' : undefined) ||
     (status >= 500 && res.locals.credentialOperation ? 'CREDENTIAL_OPERATION_FAILED' : undefined) ||
     (status === 401 ? 'UNAUTHORIZED' : status === 403 ? 'ACCESS_DENIED' : undefined);
   res

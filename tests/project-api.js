@@ -92,7 +92,7 @@ module.exports = async function projectApi({
   assert.ok(changed.updatedAt >= p.createdAt);
   assert.deepEqual(await drop(), [{ name: changed.name, id: p.id }]);
   const usage = await get(url + '/usage');
-  assert.deepEqual(usage.dependencies, { assignedUsers: 1, passwords: 0 });
+  assert.deepEqual(usage.dependencies, { assignedUsers: 1, passwords: 0, contentCalendar: 0 });
   assert.equal(usage.totalDependencies, 1);
   for (const item of [usage, await get(url), ...(await get(root + '?search=Three'))]) {
     assert.ok(item.isInUse && item.canEdit && !item.canDelete && !item.canChangeStatus);

@@ -3,11 +3,21 @@ import { ProjectPassword } from '../entities/password.entity';
 import { UserProject } from '../entities/user-project.entity';
 import { ApiError } from '../utils/api-error';
 
+import { ContentCalendar } from '../entities/content-calendar.entity';
 type Counts = { projectId: string; count: string | number }[];
 type Dependency = (m: EntityManager, ids: string[], detailed: boolean) => Promise<Counts>;
 
 // Register each business relationship here. Include historical rows.
 const sources: Record<string, Dependency> = {
+  contentCalendar: (m, ids, detailed) =>
+    m
+      .createQueryBuilder(ContentCalendar, 'c')
+      .withDeleted()
+      .select('c.projectId', 'projectId')
+      .addSelect(detailed ? 'COUNT(*)' : '1', 'count')
+      .where('c.projectId IN (:...ids)', { ids })
+      .groupBy('c.projectId')
+      .getRawMany(),
   passwords: (m, ids, detailed) =>
     m
       .createQueryBuilder(ProjectPassword, 'p')
