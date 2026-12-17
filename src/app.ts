@@ -2,6 +2,7 @@ import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { appConfig } from './config/env';
+import documents from './routes/document-library.routes';
 import tracker from './routes/action-tracker.routes';
 import calendar from './routes/content-calendar.routes';
 import routes from './routes';
@@ -25,6 +26,10 @@ app.use(
 app.use(
   ['/api/projects/:projectId/action-tracker', '/api/v1/projects/:projectId/action-tracker'],
   tracker,
+);
+app.use(
+  ['/api/projects/:projectId/document-library', '/api/v1/projects/:projectId/document-library'],
+  documents,
 );
 app.use('/api/v1', routes);
 app.use(notFound, errorHandler);

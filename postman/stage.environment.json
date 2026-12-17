@@ -127,6 +127,36 @@
       "value": "",
       "enabled": true,
       "type": "default"
+    },
+    {
+      "key": "folderId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "parentFolderId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "destinationFolderId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "fileId",
+      "value": "",
+      "type": "default",
+      "enabled": true
+    },
+    {
+      "key": "secondFileId",
+      "value": "",
+      "type": "default",
+      "enabled": true
     }
   ]
 }

@@ -12,6 +12,7 @@ import { Project } from '../entities/project.entity';
 import { UserProject } from '../entities/user-project.entity';
 import * as passwordEntities from '../entities/password.entity';
 import { ContentCalendar } from '../entities/content-calendar.entity';
+import * as documents from '../entities/document.entity';
 import * as tracker from '../entities/action-tracker.entity';
 export const source = new DataSource({
   ...(local
@@ -38,6 +39,7 @@ export const source = new DataSource({
   password: db.DB_PASSWORD,
   database: db.DB_NAME,
   entities: [
+    ...Object.values(documents),
     ...Object.values(tracker),
     ContentCalendar,
     ...Object.values(passwordEntities),

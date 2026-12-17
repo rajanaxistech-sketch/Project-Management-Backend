@@ -1,6 +1,7 @@
 export const SYSTEM = 'super_admin';
 export const PROJECT_ASSIGN = 'settings.users.assign_project';
 export const actionTrackerKey = 'project.action_tracker';
+export const documentKey = 'project.documents';
 const standard = ['view', 'create', 'edit', 'delete', 'change_status'];
 export type DataScope = 'GLOBAL' | 'PROJECT';
 interface MenuGroup {
@@ -55,7 +56,7 @@ export const catalog: MenuGroup[] = [
         actions: [...standard, 'assign'],
       },
       {
-        key: 'project.documents',
+        key: documentKey,
         label: 'Document Library',
         icon: 'Files',
         routePath: '/project/documents',

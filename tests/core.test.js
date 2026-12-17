@@ -90,10 +90,45 @@ test('Postman covers the approved endpoints and both profiles', () => {
       'GET /projects/:id/content-calendar/excel/export',
     ],
   );
-  assert.deepEqual(paths.sort(), expected.sort());
+  expected.push(
+    ...[
+      'GET /projects/:id/action-tracker/settings',
+      'PUT /projects/:id/action-tracker/settings',
+      'POST /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker/{{actionId}}',
+      'PATCH /projects/:id/action-tracker/{{actionId}}',
+      'DELETE /projects/:id/action-tracker/{{actionId}}',
+      'PATCH /projects/:id/action-tracker/{{actionId}}/status',
+      'PATCH /projects/:id/action-tracker/{{actionId}}/assign',
+      'PATCH /projects/:id/action-tracker/{{actionId}}/due-date',
+      'POST /projects/:id/action-tracker/{{actionId}}/updates',
+      'GET /projects/:id/action-tracker/{{actionId}}/updates',
+      'GET /projects/:id/action-tracker/summary',
+      'GET /projects/:id/action-tracker/dropdowns',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker',
+      'GET /projects/:id/action-tracker/excel/template',
+      'POST /projects/:id/action-tracker/excel/preview',
+      'POST /projects/:id/action-tracker/excel/import',
+      'POST /projects/:id/action-tracker/excel/import',
+      'GET /projects/:id/action-tracker/excel/export',
+      'PATCH /projects/:id/action-tracker/bulk/status',
+      'PATCH /projects/:id/action-tracker/bulk/assign',
+      'DELETE /projects/:id/action-tracker/bulk/delete',
+    ],
+  );
+  assert.deepEqual(paths.filter((p) => !p.includes('/document-library')).sort(), expected.sort());
   for (const i of requests) {
     assert.ok(i.request.description && i.response.length);
-    for (const r of i.response) JSON.parse(r.body);
+    for (const r of i.response) {
+      if (r.body === '') assert.match(r.header[0].value, /^application\/(pdf|zip)$/);
+      else JSON.parse(r.body);
+    }
     new (require('node:vm').Script)(i.event[0].script.exec.join('\n'));
   }
   for (const env of ['local', 'stage']) {

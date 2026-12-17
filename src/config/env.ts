@@ -115,3 +115,25 @@ export function adminConfig() {
     file,
   );
 }
+
+const positive = (n: number, max = 4096) => z.coerce.number().int().positive().max(max).default(n);
+export const storage = validate(
+  z.object({
+    DOCUMENT_SCANNER_PATH: z.string().trim().optional(),
+    STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+    LOCAL_STORAGE_PATH: required.default('./storage'),
+    DOCUMENT_MAX_FILE_SIZE_MB: positive(50),
+    DOCUMENT_MAX_VIDEO_SIZE_MB: positive(200),
+    DOCUMENT_MAX_UPLOAD_SIZE_MB: positive(250),
+    DOCUMENT_MAX_FILES: positive(10, 500),
+    DOCUMENT_MAX_FOLDER_DEPTH: positive(5, 100),
+    DOCUMENT_BULK_LIMIT: positive(100, 500),
+    DOCUMENT_MAX_ZIP_SIZE_MB: positive(500, 16384),
+    AWS_REGION: z.string().optional(),
+    AWS_S3_BUCKET: z.string().optional(),
+    AWS_ACCESS_KEY_ID: z.string().optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().optional(),
+    AWS_SESSION_TOKEN: z.string().optional(),
+  }),
+  { ...file, ...process.env },
+);

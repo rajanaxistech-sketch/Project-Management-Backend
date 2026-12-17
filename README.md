@@ -525,3 +525,90 @@ npm start
 ```
 
 Unit and workbook tests in `tests/action-tracker*.test.js` generate data in memory. For the live HTTP lifecycle in `tests/action-tracker-api.js`, follow section 7 and set PMS_TEST_DIR to a fresh isolated, migrated, seeded loopback SQL Server test profile before running npm test. This suite tests all routes, permission revocation, mixed-project rejection, reference and import concurrency, injected rollback failures, history, Excel round trips and project usage. It skips without that profile. Build before running integration tests because the HTTP harness loads dist.
+
+## 13. Document Library
+
+Each project has a private tree of folders and files, including images. Use `/api/v1/projects/:projectId/document-library` or the compatible `/api/projects/:projectId/document-library` prefix. IDs are UUIDs. See [all 28 endpoints and 42 cURL examples](docs/document-library-curl.md).
+
+### Setup and access
+
+1. Run `npm install`. Select the local or stage profile as described in sections 1?3. Set the options below in that profile or in the process environment. Process settings take precedence for this module.
+2. Back up the target database and storage. Run `npm run database` explicitly. PostgreSQL and migration-mode SQL Server use migration 1797897600000. Guarded local SQL Server sync also supports these entities. Schema setup does not seed.
+3. Run `npm run seeders` to reconcile the existing Project Management ? Document Library menu (`project.documents`) and Super Admin mappings. This creates no documents or folders. Grant other roles only the required actions and assign projects.
+4. Run `npm run dev` locally. For a compiled release run `npm run build` then `npm start`. Keep the working directory stable if using relative paths.
+
+Every operation requires view permission and an active accessible project. Super Admin has access to all active projects. Create grants folder creation. Upload grants new file uploads. Edit grants metadata changes, moves and restore. Replacement requires edit and upload. Download covers previews, downloads and ZIPs. Delete covers recycling. Only Super Admin with delete may purge. The API resolves live permissions and rechecks them in locked writes.
+
+### Files and folders
+
+| Category | Extensions |
+| --- | --- |
+| Image | jpg jpeg png webp gif bmp tif tiff heic avif svg |
+| PDF | pdf |
+| Document | doc docx odt rtf |
+| Spreadsheet | xls xlsx ods csv |
+| Presentation | ppt pptx odp |
+| Text | txt md log |
+| Video | mp4 mov avi mkv webm |
+| Audio | mp3 wav aac m4a ogg |
+| Archive | zip rar 7z |
+| Design | psd ai eps fig |
+| Data | json xml |
+
+Send one or more multipart `files` fields to POST `/files/upload` with optional folderId and description. Omitting folderId stores files at root. Upload batches commit together. Replace via PUT `/files/:id/replace` with one `file` of the same extension and optional description. The ID, display name, uploader and folder survive replacement. The new bytes receive a fresh key and SHA-256 checksum. Identical content is allowed.
+
+Set parentFolderId when creating a folder. A null parent means root. Names are trimmed and normalized. Each active folder name and each active filename must be unique ignoring case within its parent, including root. Duplicate names return 409. Use destinationFolderId for moves. Cycles, cross-project references, deleted destinations and moves exceeding the depth limit anywhere in the active subtree are rejected. Renaming and moving preserve storage keys. Files retain their extension.
+
+Requests for `/files/:id/preview` stream PDF, JPEG, PNG, WebP, GIF, plain text, MP4, MOV, WebM, MP3, WAV, AAC, OGG and M4A with sandbox and nosniff headers. Playback depends on browser codecs. Media accepts a single byte range (206 or 416). Other formats, including SVG, Markdown and XML, are attachment-only through `/files/:id/download`. ZIP downloads validate selected files and total input bytes first, then stream flat entries with numbered names for collisions. The summary reports active counts by category, folder count and logical active, trash and total bytes. It excludes storage-provider versions and pending cleanup.
+
+### Storage and deployment
+
+| Setting | Default and meaning |
+| --- | --- |
+| STORAGE_DRIVER | local or s3, default local |
+| LOCAL_STORAGE_PATH | ./storage, private persistent root |
+| DOCUMENT_MAX_FILE_SIZE_MB | 50 MiB per ordinary file |
+| DOCUMENT_MAX_VIDEO_SIZE_MB | 200 MiB per video |
+| DOCUMENT_MAX_UPLOAD_SIZE_MB | 250 MiB combined file data |
+| DOCUMENT_MAX_FILES | 10 files per request |
+| DOCUMENT_MAX_FOLDER_DEPTH | 5 levels below project root |
+| DOCUMENT_BULK_LIMIT | 100 selected records |
+| DOCUMENT_MAX_ZIP_SIZE_MB | 500 MiB of uncompressed inputs |
+| DOCUMENT_SCANNER_PATH | Empty disables malware scanning |
+| AWS_REGION, AWS_S3_BUCKET | Region and private bucket for S3 |
+| AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN | Optional credentials. Prefer the SDK credential chain and IAM roles. |
+
+No AWS configuration is needed for local-only use. Keep the bucket private with public access blocked. Limit the service identity to object get, put and delete on the documents prefix. No public ACLs, signed links or static storage routes are used. S3 versioning may retain noncurrent versions after DeleteObject. Apply the organization's approved lifecycle policy. The provider on each document determines how it is read, replaced or purged. Keep any previously used local volume and bucket configured after switching drivers.
+
+On a VPS use a persistent private directory outside the release and web roots, accessible only by the service user. In Docker mount a persistent volume at LOCAL_STORAGE_PATH. Use a shared volume or S3 for multiple instances. Back up the database and objects together. Do not publish storage via Nginx. Allow multipart overhead at the reverse proxy (for example `client_max_body_size 260m` for default limits). Size upstream timeouts and temporary disk for concurrent uploads and scans. Multer writes to per-request OS temporary directories with private permissions and removes them on completion or failure. After a crash, review stale pms-doc-* directories with uploads stopped.
+
+The allowlist in `src/constants/document-types.ts` maps MIME types, preview behavior, signatures and limits. GET `/configuration` exposes effective limits in bytes. Unknown formats, executables and macro-enabled Office extensions are blocked. Validation checks declared types, signatures, UTF-8, JSON, XML without DTDs and bounded Office container markers. Legacy Office and JSON validation can use memory up to the file limit plus parsing overhead. Header checks cannot guarantee decodability or absence of malware. No scanner is bundled. To require scanning, set DOCUMENT_SCANNER_PATH to a trusted executable that accepts one local filename. Exit 0 accepts, 1 rejects and any other failure or 60-second timeout returns 503. Files stay in temporary storage until all pass. Rejected bytes are discarded. Never configure a scanner that rewrites inputs.
+
+### Trash, history and recovery
+
+`document_files` and `document_folders` reference projects and users with composite folder references for project isolation. Active and trashed records block project deletion and deactivation. Project rename is safe. `document_activities` retains immutable identifiers after purge and does not block project deletion.
+
+Recycle operations preserve bytes. Folder deletion marks active descendants with a shared batch ID. Trash lists deletion roots. Restore the root to recover just that batch. A missing or deleted original parent requires an explicit available destination or null for root. Resolve name conflicts before retrying. Independently deleted children must be resolved before purging their parent. No automatic retention job runs.
+
+Permanent deletion marks the batch as purging before storage removal. It stays unavailable for restore on failure. Fix storage or permission issues and retry the same Super Admin request until metadata finalizes. A missing object is safe to delete again. The `document_cleanup` table records pending upload and replacement keys. If cleanup fails or the process crashes, stop uploads and replacements, back up metadata and inspect the outstanding rows. Verify that no active or trashed file references the exact key. Only for confirmed orphans, remove that key from its recorded provider, then clear its cleanup row after verifying removal. Never remove a referenced key.
+
+### Verification and API change rule
+
+Import `postman/collection.json` and the local or stage environment. Login captures accessToken. Set projectId and a separate destinationFolderId. Folder creation captures folderId and root creation also sets parentFolderId. Upload captures fileId and optional secondFileId. Choose local files in multipart requests. Use Save Response to File for binary responses. Examples are independent and include destructive operations, so use disposable records.
+
+Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`. The document suite runs Express and TypeORM migrations against in-memory PostgreSQL via PGlite, uses a temporary filesystem, and mocks the AWS SDK. Section 7 covers the separate SQL Server integration suite. The route test checks method and path coverage in both Postman and cURL.
+
+For every backend API addition, removal, rename or change to authentication, query, body or response, update the existing Postman collection, matching cURL commands, API descriptions, request and response examples, and applicable automated tests in the same change.
+
+### Implementation files
+
+| Area | Files |
+| --- | --- |
+| New HTTP handlers | `src/routes/document-library.routes.ts`, `src/controllers/document-library.controller.ts`, `src/validators/document-library.validator.ts`, `src/middlewares/document-upload.middleware.ts` |
+| New metadata and storage code | `src/entities/document.entity.ts`, `src/repositories/document-library.repository.ts`, `src/services/document-library.service.ts`, `src/services/document-download.service.ts`, `src/services/document-storage.service.ts` |
+| New format policy | `src/constants/document-types.ts`, `src/utils/document-validation.ts` |
+| New migrations | `src/database/migrations/1797897600000-DocumentLibrary.ts` and `src/database/migrations/mssql/1797897600000-DocumentLibrary.ts` |
+| New verification and examples | `tests/document-api.test.js`, `tests/document-library.test.js`, `docs/document-library-curl.md` |
+| Updated application integration | `src/app.ts`, `src/database/data-source.ts`, `src/services/project-usage.service.ts`, `src/constants/permissions.ts`, `src/config/env.ts` |
+| Updated configuration | `.env.example`, `env/.env.local.example`, `env/.env.stage.example`, `.gitignore`, `package.json`, `package-lock.json` |
+| Updated tests and documentation | `tests/core.test.js`, `tests/project-api.js`, `README.md`, `postman/collection.json`, `postman/local.environment.json`, `postman/stage.environment.json` |

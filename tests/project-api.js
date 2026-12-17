@@ -97,6 +97,8 @@ module.exports = async function projectApi({
     passwords: 0,
     contentCalendar: 0,
     actionTracker: 0,
+    documentFiles: 0,
+    documentFolders: 0,
   });
   assert.equal(usage.totalDependencies, 1);
   for (const item of [usage, await get(url), ...(await get(root + '?search=Three'))]) {
