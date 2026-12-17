@@ -129,7 +129,7 @@ export const receive =
         'Excel validation completed.',
         await excel.processExcel(source.manager, data, false),
       );
-    res.locals.importingCalendar = true;
+    res.locals.importingExcel = true;
     const result = await calendar.write(a, policy, project.id, (m) =>
       excel.processExcel(m, data, true),
     );

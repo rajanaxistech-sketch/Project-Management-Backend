@@ -1,12 +1,11 @@
 import { RequestHandler, Router } from 'express';
-import multer from 'multer';
+import { spreadsheet } from '../middlewares/spreadsheet.middleware';
 import { z } from 'zod';
 import { auth } from '../middlewares/auth.middleware';
 import { permit } from '../middlewares/permission.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import { idParams, uuid } from '../validators/common.validator';
 import { menu } from '../constants/content-calendar';
-import { ApiError } from '../utils/api-error';
 import * as v from '../validators/content-calendar.validator';
 import * as c from '../controllers/content-calendar.controller';
 
@@ -25,30 +24,11 @@ const ALLOWED_SPREADSHEET_MIMES = new Set([
   '',
 ]);
 
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024 + 1, files: 1, fields: 4, fieldSize: 256, parts: 6 },
-  fileFilter: (_req, file, cb) => {
-    const mime = String(file.mimetype || '').toLowerCase();
-    if (!ALLOWED_SPREADSHEET_EXT.test(file.originalname) || !ALLOWED_SPREADSHEET_MIMES.has(mime))
-      return cb(
-        new ApiError(
-          415,
-          'Only .xlsx, .xls, .xlsm, .xlsb, .ods, and .csv files are supported.',
-          'INVALID_EXCEL_FILE',
-        ),
-      );
-    cb(null, true);
-  },
-}).single('file');
-const file: RequestHandler = (req, res, next) =>
-  upload(req, res, (err) => {
-    if (err instanceof ApiError) return next(err);
-    if (err?.code === 'LIMIT_FILE_SIZE' || (req.file?.size ?? 0) > 5242880)
-      return next(new ApiError(413, 'Maximum file size is 5 MB.', 'EXCEL_FILE_TOO_LARGE'));
-    if (err) return next(new ApiError(400, 'Invalid multipart upload.', 'INVALID_EXCEL_FILE'));
-    next();
-  });
+const file = spreadsheet(
+  ALLOWED_SPREADSHEET_EXT,
+  ALLOWED_SPREADSHEET_MIMES,
+  'Only .xlsx, .xls, .xlsm, .xlsb, .ods, and .csv files are supported.',
+);
 const parse =
   (schema: z.ZodType, key: 'body' | 'query' = 'body'): RequestHandler =>
   (req, res, next) => {

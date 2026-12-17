@@ -235,6 +235,25 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
         await put(role + '/permissions', { permissionKeys });
       }
     });
+    await settings.test('Action Tracker SQL Server, RBAC and XLSX lifecycle', async () => {
+      try {
+        await require('./action-tracker-api')({
+          api,
+          base,
+          admin,
+          me,
+          source,
+          token,
+          role,
+          path,
+          user,
+          createdId,
+        });
+      } finally {
+        await put(role + '/permissions', { permissionKeys });
+        await put(path + '/projects', { projectIds: [ids[0]] });
+      }
+    });
     await settings.test('Content Calendar SQL Server, RBAC and XLSX lifecycle', async () => {
       try {
         await require('./content-calendar-api')({

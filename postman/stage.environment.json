@@ -115,6 +115,18 @@
       "value": "",
       "enabled": true,
       "type": "default"
+    },
+    {
+      "key": "actionId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "ownerId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
     }
   ]
 }

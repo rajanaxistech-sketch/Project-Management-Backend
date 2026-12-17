@@ -6633,6 +6633,1616 @@
               ]
             }
           ]
+        },
+        {
+          "name": "Action Tracker",
+          "item": [
+            {
+              "name": "Tracker Settings",
+              "item": [
+                {
+                  "name": "Get Tracker Settings",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/settings",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Get Tracker Settings successful.",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/settings",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Get Tracker Settings successful.\",\n  \"data\": {\n    \"projectId\": \"{{projectId}}\",\n    \"trackerName\": \"Supplier Action Tracker\",\n    \"trackerOwner\": {\n      \"id\": \"{{ownerId}}\",\n      \"name\": \"Project Owner\"\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Save Tracker Settings",
+                  "request": {
+                    "method": "PUT",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/settings",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"trackerName\": \"Supplier Action Tracker\",\n  \"trackerOwnerId\": \"{{ownerId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Save Tracker Settings successful.",
+                      "originalRequest": {
+                        "method": "PUT",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/settings",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"trackerName\": \"Supplier Action Tracker\",\n  \"trackerOwnerId\": \"{{ownerId}}\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Save Tracker Settings successful.\",\n  \"data\": {\n    \"projectId\": \"{{projectId}}\",\n    \"trackerName\": \"Supplier Action Tracker\",\n    \"trackerOwner\": {\n      \"id\": \"{{ownerId}}\",\n      \"name\": \"Project Owner\"\n    }\n  }\n}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Action Management",
+              "item": [
+                {
+                  "name": "Create Action",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"Obtain supplier quotation\",\n  \"businessUnit\": \"Purchasing\",\n  \"person\": \"Supplier\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"dueDate\": \"{{toDate}}\",\n  \"dateRaised\": \"{{fromDate}}\",\n  \"priority\": \"HIGH\",\n  \"status\": \"WAITING_ON_THEM\",\n  \"whyItMatters\": \"Confirm budget\",\n  \"notes\": \"Requested quote\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));",
+                          "if (pm.response.code === 201) pm.environment.set(\"actionId\", pm.response.json().data.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Create Action successful.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"action\": \"Obtain supplier quotation\",\n  \"businessUnit\": \"Purchasing\",\n  \"person\": \"Supplier\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"dueDate\": \"{{toDate}}\",\n  \"dateRaised\": \"{{fromDate}}\",\n  \"priority\": \"HIGH\",\n  \"status\": \"WAITING_ON_THEM\",\n  \"whyItMatters\": \"Confirm budget\",\n  \"notes\": \"Requested quote\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 201,
+                      "status": "Created",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Create Action successful.\",\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"referenceNo\": \"ACT-0001\",\n    \"action\": \"Obtain supplier quotation\",\n    \"ownerId\": \"{{ownerId}}\",\n    \"person\": \"Supplier\",\n    \"source\": \"MANUAL\",\n    \"status\": \"WAITING_ON_THEM\",\n    \"priority\": \"HIGH\",\n    \"flag\": \"OVERDUE\",\n    \"latestUpdate\": \"Requested quote\"\n  }\n}"
+                    },
+                    {
+                      "name": "Validation failed",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"action\": \"Obtain supplier quotation\",\n  \"businessUnit\": \"Purchasing\",\n  \"person\": \"Supplier\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"dueDate\": \"{{toDate}}\",\n  \"dateRaised\": \"{{fromDate}}\",\n  \"priority\": \"HIGH\",\n  \"status\": \"WAITING_ON_THEM\",\n  \"whyItMatters\": \"Confirm budget\",\n  \"notes\": \"Requested quote\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 400,
+                      "status": "Bad Request",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed\",\n  \"code\": \"INVALID_DUE_DATE\",\n  \"errors\": [\n    {\n      \"field\": \"dueDate\",\n      \"message\": \"Invalid calendar date\"\n    }\n  ]\n}"
+                    },
+                    {
+                      "name": "Record already exists.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"action\": \"Obtain supplier quotation\",\n  \"businessUnit\": \"Purchasing\",\n  \"person\": \"Supplier\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"dueDate\": \"{{toDate}}\",\n  \"dateRaised\": \"{{fromDate}}\",\n  \"priority\": \"HIGH\",\n  \"status\": \"WAITING_ON_THEM\",\n  \"whyItMatters\": \"Confirm budget\",\n  \"notes\": \"Requested quote\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 409,
+                      "status": "Conflict",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Record already exists.\",\n  \"code\": \"ACTION_REFERENCE_ALREADY_EXISTS\"\n}"
+                    },
+                    {
+                      "name": "Owner unavailable in this project.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"action\": \"Obtain supplier quotation\",\n  \"businessUnit\": \"Purchasing\",\n  \"person\": \"Supplier\",\n  \"ownerId\": \"{{ownerId}}\",\n  \"dueDate\": \"{{toDate}}\",\n  \"dateRaised\": \"{{fromDate}}\",\n  \"priority\": \"HIGH\",\n  \"status\": \"WAITING_ON_THEM\",\n  \"whyItMatters\": \"Confirm budget\",\n  \"notes\": \"Requested quote\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 400,
+                      "status": "Bad Request",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Owner unavailable in this project.\",\n  \"code\": \"OWNER_NOT_ASSIGNED_TO_PROJECT\"\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Get All Actions",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?page=1&limit=10&sortBy=dueDate&sortOrder=ASC",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Get All Actions successful.",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?page=1&limit=10&sortBy=dueDate&sortOrder=ASC",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Get All Actions successful.\",\n  \"data\": [\n    {\n      \"id\": \"{{actionId}}\",\n      \"projectId\": \"{{projectId}}\",\n      \"referenceNo\": \"ACT-0001\",\n      \"action\": \"Obtain supplier quotation\",\n      \"ownerId\": \"{{ownerId}}\",\n      \"person\": \"Supplier\",\n      \"source\": \"MANUAL\",\n      \"status\": \"WAITING_ON_THEM\",\n      \"priority\": \"HIGH\",\n      \"flag\": \"OVERDUE\",\n      \"latestUpdate\": \"Requested quote\"\n    }\n  ]\n}"
+                    },
+                    {
+                      "name": "Project access denied.",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?page=1&limit=10&sortBy=dueDate&sortOrder=ASC",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        }
+                      },
+                      "code": 403,
+                      "status": "Forbidden",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Get Action Details",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Get Action Details successful.",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Get Action Details successful.\",\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"referenceNo\": \"ACT-0001\",\n    \"action\": \"Obtain supplier quotation\",\n    \"ownerId\": \"{{ownerId}}\",\n    \"person\": \"Supplier\",\n    \"source\": \"MANUAL\",\n    \"status\": \"WAITING_ON_THEM\",\n    \"priority\": \"HIGH\",\n    \"flag\": \"OVERDUE\",\n    \"latestUpdate\": \"Requested quote\",\n    \"updateCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Update Action",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"Confirm revised quote\",\n  \"person\": \"Supplier\",\n  \"priority\": \"CRITICAL\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Delete Action",
+                  "request": {
+                    "method": "DELETE",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Delete Action successful.",
+                      "originalRequest": {
+                        "method": "DELETE",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Delete Action successful.\",\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Update Status",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/status",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"status\": \"COMPLETED\",\n  \"notes\": \"Quotation received\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Assign Owner",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/assign",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ownerId\": \"{{ownerId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Update Due Date",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/due-date",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"dueDate\": \"{{toDate}}\",\n  \"notes\": \"Agreed extension\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Add Follow-up Update",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/updates",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"notes\": \"Called the supplier\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Get Update History",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/updates?page=1&limit=10",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Action Summary",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/summary?ownerId={{ownerId}}&dueFrom={{fromDate}}&dueTo={{toDate}}",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Dropdown Values",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/dropdowns",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Common Filters",
+              "item": [
+                {
+                  "name": "Overdue Actions",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?flag=OVERDUE",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Due Today",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?flag=DUE_TODAY",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Waiting on Them",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?status=WAITING_ON_THEM",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Waiting on Us",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?status=WAITING_ON_US",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Critical Actions",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?priority=CRITICAL",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Assigned to Me",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?assignedToMe=true",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Excel Management",
+              "item": [
+                {
+                  "name": "Download Excel Template",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/template",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"XLSX\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                },
+                {
+                  "name": "Preview Excel",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/preview",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        }
+                      ]
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Preview Excel successful.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/preview",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            }
+                          ]
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Preview Excel successful.\",\n  \"data\": {\n    \"totalRows\": 3,\n    \"validRows\": 1,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 1,\n    \"skippedExampleRows\": 0,\n    \"canImport\": true,\n    \"errors\": [\n      {\n        \"rowNumber\": 8,\n        \"field\": \"owner\",\n        \"code\": \"OWNER_NOT_FOUND\",\n        \"message\": \"Owner not found in active project users.\"\n      }\n    ],\n    \"duplicates\": [\n      {\n        \"rowNumber\": 9,\n        \"field\": \"referenceNo\",\n        \"code\": \"ACTION_REFERENCE_ALREADY_EXISTS\",\n        \"message\": \"Reference already exists.\",\n        \"match\": {\n          \"actionId\": \"{{actionId}}\",\n          \"referenceNo\": \"ACT-0001\"\n        }\n      }\n    ],\n    \"warnings\": [],\n    \"preview\": [\n      {\n        \"rowNumber\": 7,\n        \"validationStatus\": \"VALID\",\n        \"action\": \"Obtain supplier quotation\",\n        \"businessUnit\": \"Purchasing\",\n        \"person\": \"Supplier\",\n        \"ownerId\": \"{{ownerId}}\",\n        \"dueDate\": \"{{toDate}}\",\n        \"dateRaised\": \"{{fromDate}}\",\n        \"priority\": \"HIGH\",\n        \"status\": \"WAITING_ON_THEM\",\n        \"whyItMatters\": \"Confirm budget\",\n        \"notes\": \"Requested quote\",\n        \"flag\": \"OVERDUE\"\n      },\n      {\n        \"rowNumber\": 8,\n        \"validationStatus\": \"INVALID\"\n      },\n      {\n        \"rowNumber\": 9,\n        \"validationStatus\": \"DUPLICATE\"\n      }\n    ]\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Import All Records",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/import",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "importMode",
+                          "type": "text",
+                          "value": "ALL_OR_NOTHING"
+                        }
+                      ]
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Import All Records successful.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/import",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "ALL_OR_NOTHING"
+                            }
+                          ]
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Import All Records successful.\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"importedRows\": 1,\n    \"skippedRows\": 0,\n    \"generatedReferences\": 1,\n    \"duplicateRows\": 0,\n    \"invalidRows\": 0,\n    \"errors\": []\n  }\n}"
+                    },
+                    {
+                      "name": "Workbook validation failed. No actions imported.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/import",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "ALL_OR_NOTHING"
+                            }
+                          ]
+                        }
+                      },
+                      "code": 422,
+                      "status": "Unprocessable Entity",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"message\": \"Workbook validation failed. No actions imported.\",\n  \"code\": \"EXCEL_INVALID_ROWS\",\n  \"data\": {\n    \"totalRows\": 3,\n    \"validRows\": 1,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 1,\n    \"skippedExampleRows\": 0,\n    \"canImport\": true,\n    \"errors\": [\n      {\n        \"rowNumber\": 8,\n        \"field\": \"owner\",\n        \"code\": \"OWNER_NOT_FOUND\",\n        \"message\": \"Owner not found in active project users.\"\n      }\n    ],\n    \"duplicates\": [\n      {\n        \"rowNumber\": 9,\n        \"field\": \"referenceNo\",\n        \"code\": \"ACTION_REFERENCE_ALREADY_EXISTS\",\n        \"message\": \"Reference already exists.\",\n        \"match\": {\n          \"actionId\": \"{{actionId}}\",\n          \"referenceNo\": \"ACT-0001\"\n        }\n      }\n    ],\n    \"warnings\": []\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Import Valid Records Only",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/import",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "importMode",
+                          "type": "text",
+                          "value": "VALID_ONLY"
+                        }
+                      ]
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Import Valid Records Only successful.",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/import",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "VALID_ONLY"
+                            }
+                          ]
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Import Valid Records Only successful.\",\n  \"data\": {\n    \"totalRows\": 3,\n    \"validRows\": 1,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 1,\n    \"skippedExampleRows\": 0,\n    \"canImport\": true,\n    \"errors\": [\n      {\n        \"rowNumber\": 8,\n        \"field\": \"owner\",\n        \"code\": \"OWNER_NOT_FOUND\",\n        \"message\": \"Owner not found in active project users.\"\n      }\n    ],\n    \"duplicates\": [\n      {\n        \"rowNumber\": 9,\n        \"field\": \"referenceNo\",\n        \"code\": \"ACTION_REFERENCE_ALREADY_EXISTS\",\n        \"message\": \"Reference already exists.\",\n        \"match\": {\n          \"actionId\": \"{{actionId}}\",\n          \"referenceNo\": \"ACT-0001\"\n        }\n      }\n    ],\n    \"warnings\": [],\n    \"importedRows\": 1,\n    \"generatedReferences\": 1,\n    \"skippedRows\": 2\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Export Excel",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/export?priority=HIGH&status=WAITING_ON_THEM",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"XLSX\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": []
+                }
+              ]
+            },
+            {
+              "name": "Bulk Operations",
+              "item": [
+                {
+                  "name": "Bulk Status Update",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/status",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ids\": [\n    \"{{actionId}}\"\n  ],\n  \"status\": \"IN_PROGRESS\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Bulk Status Update successful.",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/status",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"ids\": [\n    \"{{actionId}}\"\n  ],\n  \"status\": \"IN_PROGRESS\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Status Update successful.\",\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Bulk Assign Owner",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/assign",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ids\": [\n    \"{{actionId}}\"\n  ],\n  \"ownerId\": \"{{ownerId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Bulk Assign Owner successful.",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/assign",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"ids\": [\n    \"{{actionId}}\"\n  ],\n  \"ownerId\": \"{{ownerId}}\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Assign Owner successful.\",\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Bulk Delete",
+                  "request": {
+                    "method": "DELETE",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/delete",
+                    "header": [
+                      {
+                        "key": "Authorization",
+                        "value": "Bearer {{accessToken}}"
+                      },
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "auth": {
+                      "type": "noauth"
+                    },
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ids\": [\n    \"{{actionId}}\"\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    }
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.equal(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Bulk Delete successful.",
+                      "originalRequest": {
+                        "method": "DELETE",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/delete",
+                        "header": [
+                          {
+                            "key": "Authorization",
+                            "value": "Bearer {{accessToken}}"
+                          },
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "auth": {
+                          "type": "noauth"
+                        },
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"ids\": [\n    \"{{actionId}}\"\n  ]\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        }
+                      },
+                      "code": 200,
+                      "status": "OK",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Delete successful.\",\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "description": "Log in, set projectId, ownerId, fromDate and toDate. Use Dropdown Values to find an eligible owner. Set fromDate to today or earlier. Use a test project for changes. Delete requests soft-delete the selected actions."
         }
       ]
     }

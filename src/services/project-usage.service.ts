@@ -1,3 +1,4 @@
+import { ActionTrackerItem } from '../entities/action-tracker.entity';
 import { EntityManager } from 'typeorm';
 import { ProjectPassword } from '../entities/password.entity';
 import { UserProject } from '../entities/user-project.entity';
@@ -9,6 +10,15 @@ type Dependency = (m: EntityManager, ids: string[], detailed: boolean) => Promis
 
 // Register each business relationship here. Include historical rows.
 const sources: Record<string, Dependency> = {
+  actionTracker: (m, ids, detailed) =>
+    m
+      .createQueryBuilder(ActionTrackerItem, 'c')
+      .withDeleted()
+      .select('c.projectId', 'projectId')
+      .addSelect(detailed ? 'COUNT(*)' : '1', 'count')
+      .where('c.projectId IN (:...ids)', { ids })
+      .groupBy('c.projectId')
+      .getRawMany(),
   contentCalendar: (m, ids, detailed) =>
     m
       .createQueryBuilder(ContentCalendar, 'c')
