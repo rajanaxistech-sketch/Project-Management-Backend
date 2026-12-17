@@ -1,4 +1,4 @@
-﻿import { RequestHandler } from 'express';
+import { RequestHandler } from 'express';
 import { source } from '../database/data-source';
 import { ok } from '../utils/api-response';
 import { paginate } from '../utils/pagination';
@@ -116,7 +116,13 @@ export const receive =
     if (!req.file) throw new ApiError(400, 'Select a workbook.', 'EXCEL_FILE_REQUIRED');
     const a = req.access!,
       { project, body, policy } = res.locals;
-    const data = await excel.parseExcel(req.file.buffer, body, project.id, a.account.id);
+    const data = await excel.parseExcel(
+      req.file.buffer,
+      body,
+      project.id,
+      a.account.id,
+      req.file.originalname,
+    );
     if (!commit)
       return ok(
         res,

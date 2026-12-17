@@ -1,4 +1,4 @@
-﻿import { Workbook, ValueType } from 'exceljs';
+import { Workbook, ValueType } from 'exceljs';
 import { EntityManager, In } from 'typeorm';
 import { z } from 'zod';
 import { ApiError } from '../utils/api-error';
@@ -14,7 +14,7 @@ import {
   fields,
   headers,
 } from '../utils/content-calendar-excel';
-import { readWorkbook } from '../utils/content-calendar-archive';
+import { readAnyWorkbook } from '../utils/content-calendar-archive';
 
 type Options = z.infer<typeof upload>;
 type Candidate = ReturnType<typeof prepare>;
@@ -26,8 +26,9 @@ export async function parseExcel(
   options: Options,
   projectId: string,
   user: string,
+  filename = '',
 ) {
-  const book = await readWorkbook(buffer);
+  const book = await readAnyWorkbook(buffer, filename);
   const { sheet, start, map } = detect(book.worksheets);
   const errors: Issue[] = [],
     warnings: Issue[] = [];
@@ -72,7 +73,8 @@ export async function parseExcel(
     input.publishDate = excelDate(input.publishDate, !!book.properties.date1904);
     input.publishTime = excelTime(input.publishTime);
     input.format = normalize(input.format);
-    input.status = normalize(input.status) ?? 'PLANNED';
+    const rawStatus = normalize(input.status);
+    input.status = rawStatus === 'SCHEDULED' ? 'PLANNED' : (rawStatus ?? 'PLANNED');
     const parsed = create.safeParse(input);
     if (!parsed.success) {
       for (const issue of parsed.error.issues)

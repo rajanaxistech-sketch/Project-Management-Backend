@@ -1,8 +1,9 @@
-﻿import { fromBufferPromise } from 'yauzl';
+import { fromBufferPromise } from 'yauzl';
 import { crc32 } from 'node:zlib';
 import { SaxesParser } from 'saxes';
 import JSZip from 'jszip';
 import { Workbook } from 'exceljs';
+import * as XLSX from 'xlsx';
 import { ApiError } from './api-error';
 
 const maxBytes = 24 * 1024 * 1024;
@@ -105,6 +106,60 @@ export async function readWorkbook(input: Buffer) {
         'autoFilter',
       ],
     });
+    if (!workbook.worksheets.length) invalid();
+    return workbook;
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    return invalid();
+  }
+}
+
+export async function readAnyWorkbook(input: Buffer, filename = '') {
+  const extMatch = /\.([a-z0-9]+)$/i.exec(filename.trim());
+  const ext = extMatch ? extMatch[1].toLowerCase() : '';
+  if (!ext || ext === 'xlsx') {
+    return readWorkbook(input);
+  }
+
+  try {
+    const parsed = XLSX.read(input, {
+      type: 'buffer',
+      cellFormula: true,
+      cellDates: false,
+      WTF: false,
+    });
+
+    if (!parsed.SheetNames.length || parsed.SheetNames.length > 10) invalid();
+
+    const workbook = new Workbook();
+    let totalCells = 0;
+
+    for (const sheetName of parsed.SheetNames) {
+      const src = parsed.Sheets[sheetName];
+      if (!src) continue;
+      const ws = workbook.addWorksheet(sheetName);
+      if (src['!hidden']) ws.state = 'hidden';
+
+      const ref = src['!ref'];
+      if (!ref) continue;
+      const range = XLSX.utils.decode_range(ref);
+      if (range.e.r + 1 > 1020) rowLimit();
+      if (range.e.c + 1 > 64) oversized();
+
+      for (const key of Object.keys(src)) {
+        if (key.startsWith('!')) continue;
+        if (++totalCells > 40000) oversized();
+        const cell = src[key] as XLSX.CellObject;
+        const pos = XLSX.utils.decode_cell(key);
+        const target = ws.getCell(pos.r + 1, pos.c + 1);
+        if (cell.f) {
+          target.value = { formula: cell.f, result: cell.v as number | string | boolean | Date };
+        } else if (cell.v !== undefined) {
+          target.value = cell.v as number | string | boolean | Date;
+        }
+      }
+    }
+
     if (!workbook.worksheets.length) invalid();
     return workbook;
   } catch (e) {

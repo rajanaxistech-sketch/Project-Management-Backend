@@ -1,4 +1,4 @@
-﻿import { RequestHandler, Router } from 'express';
+import { RequestHandler, Router } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { auth } from '../middlewares/auth.middleware';
@@ -10,19 +10,34 @@ import { ApiError } from '../utils/api-error';
 import * as v from '../validators/content-calendar.validator';
 import * as c from '../controllers/content-calendar.controller';
 
+const ALLOWED_SPREADSHEET_EXT = /\.(xlsx|xls|xlsm|xlsb|ods|csv)$/i;
+const ALLOWED_SPREADSHEET_MIMES = new Set([
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-excel',
+  'application/vnd.ms-excel.sheet.macroenabled.12',
+  'application/vnd.ms-excel.sheet.binary.macroenabled.12',
+  'application/vnd.oasis.opendocument.spreadsheet',
+  'text/csv',
+  'application/csv',
+  'text/plain',
+  'application/octet-stream',
+  'application/zip',
+  '',
+]);
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024 + 1, files: 1, fields: 4, fieldSize: 256, parts: 6 },
   fileFilter: (_req, file, cb) => {
-    if (
-      !/\.xlsx$/i.test(file.originalname) ||
-      ![
-        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'application/octet-stream',
-        'application/zip',
-      ].includes(file.mimetype)
-    )
-      return cb(new ApiError(415, 'Only .xlsx files are supported.', 'INVALID_EXCEL_FILE'));
+    const mime = String(file.mimetype || '').toLowerCase();
+    if (!ALLOWED_SPREADSHEET_EXT.test(file.originalname) || !ALLOWED_SPREADSHEET_MIMES.has(mime))
+      return cb(
+        new ApiError(
+          415,
+          'Only .xlsx, .xls, .xlsm, .xlsb, .ods, and .csv files are supported.',
+          'INVALID_EXCEL_FILE',
+        ),
+      );
     cb(null, true);
   },
 }).single('file');

@@ -1,4 +1,4 @@
-﻿import { Temporal } from '@js-temporal/polyfill';
+import { Temporal } from '@js-temporal/polyfill';
 import { Cell, Worksheet } from 'exceljs';
 import { ApiError } from './api-error';
 export const headers = {
@@ -17,8 +17,23 @@ export const headers = {
 export const fields = Object.keys(headers) as (keyof typeof headers)[];
 const normalize = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
 const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
+const fullMonths = [
+  'january',
+  'february',
+  'march',
+  'april',
+  'may',
+  'june',
+  'july',
+  'august',
+  'september',
+  'october',
+  'november',
+  'december',
+];
 const weekdays = 'mon tue wed thu fri sat sun'.split(' ');
 export function excelDate(value: unknown, date1904: boolean) {
+  if (value == null) return '';
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   if (typeof value === 'number') {
     const days = Math.floor(value);
@@ -28,44 +43,75 @@ export function excelDate(value: unknown, date1904: boolean) {
       .toString();
   }
   const text = normalize(String(value));
-  const numeric = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(text);
-  if (numeric)
-    return numeric[3] + '-' + numeric[2].padStart(2, '0') + '-' + numeric[1].padStart(2, '0');
-  const named = /^(?:([a-z]{3}) )?(\d{1,2}) ([a-z]{3}) (\d{2}|\d{4})$/.exec(text);
+  if (!text) return '';
+  const isoSlash = /^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/.exec(text);
+  if (isoSlash)
+    return isoSlash[1] + '-' + isoSlash[2].padStart(2, '0') + '-' + isoSlash[3].padStart(2, '0');
+  const numeric = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
+  if (numeric) {
+    const first = +numeric[1];
+    const second = +numeric[2];
+    const [day, month] =
+      second > 12 && first <= 12 ? [numeric[2], numeric[1]] : [numeric[1], numeric[2]];
+    return numeric[3] + '-' + month.padStart(2, '0') + '-' + day.padStart(2, '0');
+  }
+  const dayFirst =
+    /^(?:([a-z]{3})[a-z]*,?\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+),?\s+(\d{2}|\d{4})$/.exec(
+      text,
+    );
+  const monthFirst =
+    !dayFirst &&
+    /^(?:([a-z]{3})[a-z]*,?\s+)?([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2}|\d{4})$/.exec(
+      text,
+    );
+  const named = dayFirst || monthFirst;
   if (!named) return text;
+  const weekdayStr = named[1];
+  const dayStr = dayFirst ? named[2] : named[3];
+  const monthStr = dayFirst ? named[3] : named[2];
+  const yearStr = named[4];
+  const monthIdx =
+    months.indexOf(monthStr) !== -1 ? months.indexOf(monthStr) : fullMonths.indexOf(monthStr);
+  if (monthIdx === -1) return text;
   try {
     const day = Temporal.PlainDate.from(
       {
-        day: +named[2],
-        month: months.indexOf(named[3]) + 1,
-        year: +named[4] + (named[4].length === 2 ? 2000 : 0),
+        day: +dayStr,
+        month: monthIdx + 1,
+        year: +yearStr + (yearStr.length === 2 ? 2000 : 0),
       },
       { overflow: 'reject' },
     );
-    return named[1] && weekdays[day.dayOfWeek - 1] !== named[1] ? '' : day.toString();
+    return weekdayStr && weekdays[day.dayOfWeek - 1] !== weekdayStr ? '' : day.toString();
   } catch {
     return '';
   }
 }
 export function excelTime(value: unknown) {
-  if (value instanceof Date)
-    value = (((value.getTime() % 86400000) + 86400000) % 86400000) / 86400000;
+  if (value instanceof Date) {
+    const hours = String(value.getUTCHours()).padStart(2, '0');
+    const mins = String(value.getUTCMinutes()).padStart(2, '0');
+    return `${hours}:${mins}`;
+  }
   if (typeof value === 'number') {
+    if (value < 0 || value >= 1) return '';
     const minutes = Math.round(value * 1440);
-    if (value < 0 || minutes >= 1440 || Math.abs(minutes - value * 1440) > 0.0001) return '';
+    if (minutes < 0 || minutes >= 1440) return '';
     return (
       String(Math.floor(minutes / 60)).padStart(2, '0') +
       ':' +
       String(minutes % 60).padStart(2, '0')
     );
   }
-  const clock = /^(\d{1,2}):([0-5]\d)(?:\s*([ap]m))?$/.exec(normalize(String(value)));
+  const cleaned = normalize(String(value)).replace(/\s+(?:uk|gmt|bst|utc)$/i, '');
+  const clock = /^(\d{1,2})[:.](\d{2})(?::([0-5]\d))?(?:\s*([ap]m))?$/.exec(cleaned);
   if (!clock) return '';
   let hour = +clock[1];
-  if (hour > 23) return '';
-  if (clock[3]) {
+  const minute = +clock[2];
+  if (hour > 23 || minute > 59) return '';
+  if (clock[4]) {
     if (!hour || hour > 12) return '';
-    hour = (hour % 12) + (clock[3] === 'pm' ? 12 : 0);
+    hour = (hour % 12) + (clock[4] === 'pm' ? 12 : 0);
   }
   return String(hour).padStart(2, '0') + ':' + clock[2];
 }
