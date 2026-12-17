@@ -69,29 +69,18 @@ export async function mutate(
   const [first] = rows;
   if (action.kind === 'status') {
     const { status, publishedAt } = action.value;
-    const published = rows.filter((c) => c.status === 'PUBLISHED');
-    if (
-      published.some(
-        (c) => status !== 'PUBLISHED' || (publishedAt && +publishedAt !== +c.publishedAt!),
-      )
-    )
-      throw new ApiError(
-        409,
-        'Publication status and timestamp are final.',
-        'INVALID_CONTENT_STATUS',
-      );
-    const pending = rows.filter((c) => c.status !== 'PUBLISHED').map((c) => c.id);
-    if (pending.length)
+    const ids = rows.map((c) => c.id);
+    if (ids.length)
       await m.update(
         Content,
-        { projectId, id: In(pending) },
+        { projectId, id: In(ids) },
         {
           status,
           publishedAt: status === 'PUBLISHED' ? (publishedAt ?? now) : null,
           updatedBy: user,
         },
       );
-    if (multiple) return { updatedCount: pending.length };
+    if (multiple) return { updatedCount: ids.length };
   } else if (action.kind === 'move') {
     if (first.status === 'PUBLISHED')
       throw new ApiError(

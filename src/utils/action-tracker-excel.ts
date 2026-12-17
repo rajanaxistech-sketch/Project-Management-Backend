@@ -1,7 +1,7 @@
 import { Workbook, Worksheet } from 'exceljs';
 import { normalize, priorities, statuses } from '../constants/action-tracker';
 import { ApiError } from './api-error';
-import { readWorkbook } from './content-calendar-archive';
+import { readAnyWorkbook } from './content-calendar-archive';
 import { cellValue, excelDate } from './content-calendar-excel';
 const headers = {
   flag: 'Flag',
@@ -20,6 +20,52 @@ const headers = {
 type Key = keyof typeof headers;
 const keys = Object.keys(headers) as Key[];
 const header = (s: string) => normalize(s).replace(/\s*\/\s*/g, '/');
+const HEADER_ALIASES: Record<Key, string[]> = {
+  flag: ['flag'],
+  referenceNo: ['ref', 'ref #', 'reference', 'reference no', 'reference number'],
+  action: ['action', 'action item', 'task', 'title'],
+  businessUnit: ['project/bu', 'project', 'bu', 'business unit', 'department'],
+  person: ['person', 'contact', 'stakeholder', 'requested by'],
+  owner: ['owner', 'action owner', 'assigned to', 'responsible'],
+  dueDate: ['due date', 'target date', 'deadline'],
+  priority: ['priority', 'urgency'],
+  status: ['status', 'state', 'progress'],
+  whyItMatters: ['why it matters', 'impact', 'reason', 'context'],
+  dateRaised: ['date raised', 'raised date', 'created date', 'start date'],
+  notes: ['notes/update', 'notes', 'update', 'updates', 'comments'],
+};
+const PRIORITY_SYNONYMS: Record<string, string> = {
+  P0: 'CRITICAL',
+  URGENT: 'CRITICAL',
+  BLOCKER: 'CRITICAL',
+  P1: 'HIGH',
+  P2: 'MEDIUM',
+  NORMAL: 'MEDIUM',
+  P3: 'LOW',
+};
+const STATUS_SYNONYMS: Record<string, string> = {
+  OPEN: 'NOT_STARTED',
+  PENDING: 'NOT_STARTED',
+  TODO: 'NOT_STARTED',
+  TO_DO: 'NOT_STARTED',
+  NEW: 'NOT_STARTED',
+  ACTIVE: 'IN_PROGRESS',
+  WORKING: 'IN_PROGRESS',
+  WIP: 'IN_PROGRESS',
+  DONE: 'COMPLETED',
+  CLOSED: 'COMPLETED',
+  RESOLVED: 'COMPLETED',
+  CANCELED: 'CANCELLED',
+  HOLD: 'ON_HOLD',
+  PAUSED: 'ON_HOLD',
+};
+function isPlaceholderMetadata(value: string) {
+  const v = value.trim();
+  if (!v) return true;
+  if (v.startsWith('←')) return true;
+  if (/^(<[^>]+>|\[[^\]]+\]|n\/a|none|tbd)$/i.test(v)) return true;
+  return false;
+}
 const essential: Key[] = ['action', 'person', 'owner', 'dueDate', 'priority', 'dateRaised'];
 function detect(sheets: Worksheet[]) {
   let matched = false;
@@ -29,7 +75,9 @@ function detect(sheets: Worksheet[]) {
       let duplicate = false;
       sheet.getRow(n).eachCell((cell, i) => {
         const value = header(cell.text);
-        const key = keys.find((k) => header(headers[k]) === value);
+        const key = keys.find(
+          (k) => header(headers[k]) === value || HEADER_ALIASES[k].includes(value),
+        );
         if (!key) return;
         if (columns.has(key)) duplicate = true;
         columns.set(key, i);
@@ -57,10 +105,10 @@ function date(value: unknown, system: boolean) {
   if (value instanceof Date && !Number.isFinite(value.getTime())) return '';
   return excelDate(value, system);
 }
-export async function parse(buffer: Buffer) {
+export async function parse(buffer: Buffer, filename = '') {
   if (buffer.length > 5242880)
     throw new ApiError(413, 'Maximum file size is 5 MB.', 'EXCEL_FILE_TOO_LARGE');
-  const book = await readWorkbook(buffer);
+  const book = await readAnyWorkbook(buffer, filename);
   const { sheet, columns, n } = detect(book.worksheets);
   let trackerName = '',
     trackerOwner = '',
@@ -72,6 +120,7 @@ export async function parse(buffer: Buffer) {
       if (!match || (col === row.cellCount && !match[2])) return;
       let value = match[2] ?? '';
       for (let j = col + 1; !value && j <= row.cellCount; j++) value = row.getCell(j).text.trim();
+      if (isPlaceholderMetadata(value)) value = '';
       if (normalize(match[1]) === 'tracker name') trackerName = value;
       else trackerOwner = value;
     });
@@ -90,15 +139,20 @@ export async function parse(buffer: Buffer) {
     if (!values.size && !invalid.length) continue;
     const str = (key: Key) => String(values.get(key) ?? '').trim();
     if (
-      normalize(str('referenceNo')) === 'example' &&
+      /^(example|sample)(\b|-|_|$)/i.test(str('referenceNo')) ||
       normalize(str('notes')) === 'delete this row'
     ) {
       skippedExampleRows++;
       continue;
     }
     const system = !!book.properties.date1904;
-    const enumeration = (key: Key) =>
-      normalize(str(key)).toUpperCase().replaceAll(' ', '_') || undefined;
+    const enumeration = (key: Key) => {
+      const raw = normalize(str(key)).toUpperCase().replaceAll(' ', '_');
+      if (!raw) return undefined;
+      if (key === 'priority') return PRIORITY_SYNONYMS[raw] ?? raw;
+      if (key === 'status') return STATUS_SYNONYMS[raw] ?? raw;
+      return raw;
+    };
     const input = {
       referenceNo: str('referenceNo') || undefined,
       action: str('action'),

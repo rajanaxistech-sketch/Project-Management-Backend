@@ -9,13 +9,21 @@ import { actionTrackerKey } from '../constants/permissions';
 import * as c from '../controllers/action-tracker.controller';
 import * as v from '../validators/action-tracker.validator';
 const file = spreadsheet(
-  /\.xlsx$/i,
+  /\.(xlsx|xls|xlsm|xlsb|ods|csv)$/i,
   new Set([
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel',
+    'application/vnd.ms-excel.sheet.macroenabled.12',
+    'application/vnd.ms-excel.sheet.binary.macroenabled.12',
+    'application/vnd.oasis.opendocument.spreadsheet',
+    'text/csv',
+    'application/csv',
+    'text/plain',
     'application/octet-stream',
     'application/zip',
+    '',
   ]),
-  'Select one .xlsx workbook.',
+  'Only .xlsx, .xls, .xlsm, .xlsb, .ods, and .csv files are supported.',
 );
 const parse =
   (schema: z.ZodType | typeof v.createSchema, key: 'body' | 'query' = 'body'): RequestHandler =>

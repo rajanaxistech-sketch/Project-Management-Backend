@@ -73,7 +73,7 @@ export const receive =
   (commit: boolean): RequestHandler =>
   async (req, res) => {
     if (!req.file) throw new ApiError(400, 'Select a workbook.', 'EXCEL_FILE_REQUIRED');
-    const parsed = await parse(req.file.buffer);
+    const parsed = await parse(req.file.buffer, req.file.originalname);
     const { project, body, policy } = res.locals,
       a = req.access!;
     const context = () => repo.context(project, a.account.id);

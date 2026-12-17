@@ -114,11 +114,36 @@ export async function readWorkbook(input: Buffer) {
   }
 }
 
+async function hasMacroOrEncryption(input: Buffer) {
+  try {
+    const zip = await fromBufferPromise(input, { lazyEntries: true });
+    for await (const entry of zip.eachEntry()) {
+      if (entry.isEncrypted() || /vba|macrosheet|activex|\.bin$/i.test(entry.fileName)) {
+        return true;
+      }
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function readAnyWorkbook(input: Buffer, filename = '') {
   const extMatch = /\.([a-z0-9]+)$/i.exec(filename.trim());
   const ext = extMatch ? extMatch[1].toLowerCase() : '';
   if (!ext || ext === 'xlsx') {
-    return readWorkbook(input);
+    try {
+      return await readWorkbook(input);
+    } catch (e) {
+      if (
+        !(e instanceof ApiError) ||
+        e.code !== 'INVALID_EXCEL_FILE' ||
+        (await hasMacroOrEncryption(input))
+      ) {
+        throw e;
+      }
+      // Fall back to bounded SheetJS reader for valid .xlsx files with benign Excel metadata
+    }
   }
 
   try {
