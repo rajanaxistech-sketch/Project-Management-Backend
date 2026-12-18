@@ -13,10 +13,10 @@ const identity = { id: randomUUID(), projectId: randomUUID() };
 const valid = { username: 'Case', categoryId: randomUUID(), password: '  Ω  ' };
 for (const name of [null, undefined, '', '   ', 'A', 'x'.repeat(151), 42])
   test('Category rejects ' + String(name).slice(0, 8), () =>
-    assert.equal(v.category.safeParse({ name }).success, false),
+    assert.equal(v.category.safeParse({ name, link: 'https://example.com' }).success, false),
   );
 test('Category normalization and strict update', () => {
-  assert.equal(v.category.parse({ name: '  C++   & Co.  ' }).name, 'C++ & Co.');
+  assert.equal(v.categoryEdit.parse({ name: '  C++   & Co.  ' }).name, 'C++ & Co.');
   assert.throws(() => v.category.parse({ name: 'Test', isActive: false }));
 });
 for (const [field, value] of Object.entries({
@@ -61,6 +61,7 @@ test('Mock category dependency failures abort the operation', async () => {
           throw Error('offline');
         },
       },
+      identity.projectId,
       [identity.id],
     ),
     /offline/,
@@ -99,4 +100,45 @@ test('AES-GCM real crypto with mock nonce storage, rotation and tampering', asyn
   assert.equal((await seal()).keyVersion, 'v2');
   assert.equal(decryptCredential(a), valid.password);
   await assert.rejects(encryptCredential({ ...m, countBy: async () => 1000000 }, identity, 'x'));
+});
+
+test('V6 login links and protected category fields', () => {
+  const name = 'Gmail',
+    link = 'https://accounts.google.com/login?hl=en';
+  for (const bad of [
+    null,
+    undefined,
+    123,
+    '',
+    'https://',
+    'https:///example.com',
+    'javascript:alert(1)',
+    'data:,test',
+    'file:///tmp',
+    'vbscript:x',
+    'http://example.com',
+    'https://bad_host',
+    'https://user:pw@example.com',
+    'https://example.org/%00',
+    link + '&access_token=x',
+    link + '#session_id=x',
+    link + '&%70assword=x',
+    link + '%26apiKey=x',
+    link + '#id_token=x',
+    link + 'x'.repeat(2048),
+    link + '\n',
+  ])
+    assert.throws(() => v.category.parse({ name, link: bad }));
+  assert.equal(v.category.parse({ name, link: ' ' + link + ' ' }).link, link);
+  for (const extra of [
+    { projectId: identity.projectId },
+    { createdBy: identity.id },
+    { isActive: false },
+    { id: identity.id },
+    { name: 'a\tb' },
+  ])
+    assert.throws(() => v.category.parse({ name, link, ...extra }));
+  assert.throws(() => v.categoryEdit.parse({}));
+  assert.throws(() => v.create.parse({ ...valid, link }));
+  assert.throws(() => v.edit.parse({ link }));
 });

@@ -8,7 +8,6 @@ import { source } from '../data-source';
 import { seedRoles } from './role.seeder';
 import { seedAdmin } from './admin.seeder';
 import { seedSettings } from './setting.seeder';
-import { seedPasswordCategories } from './password-category.seeder';
 void run(async () => {
   const created = await source.transaction(async (manager) => {
     await lockAccess(manager);
@@ -22,7 +21,6 @@ void run(async () => {
     return {
       roles,
       catalog,
-      passwordCategories: await seedPasswordCategories(manager, admin.id),
       projects: await seedProjects(manager, admin.id),
       administrators,
       settings: await seedSettings(manager),

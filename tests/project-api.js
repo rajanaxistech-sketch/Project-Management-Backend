@@ -94,6 +94,7 @@ module.exports = async function projectApi({
   const usage = await get(url + '/usage');
   assert.deepEqual(usage.dependencies, {
     assignedUsers: 1,
+    passwordCategories: 0,
     passwords: 0,
     contentCalendar: 0,
     actionTracker: 0,

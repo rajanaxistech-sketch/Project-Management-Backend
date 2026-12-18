@@ -276,7 +276,7 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
     for (const result of await Promise.all([seed(), seed()])) {
       assert.match(
         result.stdout.replace(/\s+/g, ' '),
-        /roles: 0, catalog: 0, passwordCategories: 0, projects: 0, administrators: 0, settings: 0/,
+        /roles: 0, catalog: 0, projects: 0, administrators: 0, settings: 0/,
       );
     }
     assert.equal((await get(role + '/permissions')).length, 4);

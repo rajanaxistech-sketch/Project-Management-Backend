@@ -14,7 +14,9 @@ module.exports = async function passwordApi({
   user,
   logs,
 }) {
-  const cats = 'password-categories',
+  const cats = 'projects/' + ids[0] + '/password-categories',
+    otherCats = 'projects/' + ids[1] + '/password-categories',
+    link = 'https://accounts.google.com/',
     root = 'projects/' + ids[0],
     url = root + '/passwords',
     other = 'projects/' + ids[1] + '/passwords';
@@ -37,7 +39,25 @@ module.exports = async function passwordApi({
     });
   const repo = source.getRepository('ProjectPassword');
   assert.equal(await repo.count({ withDeleted: true }), 0);
-  const seeded = await get(cats + '/dropdown');
+  await get('password-categories', 404);
+  await get(cats, 401, null);
+  assert.deepEqual(await get(cats + '/dropdown'), []);
+  const seeded = [];
+  for (const name of ['Cprocket', 'Gmail', 'SOP']) seeded.push(await post(cats, { name, link }));
+  const foreign = await post(otherCats, { name: 'Gmail', link });
+  assert.notEqual(foreign.id, seeded[1].id);
+  await patch(cats + '/' + seeded[1].id, { link: 'https://example.org/login' });
+  assert.equal((await get(otherCats + '/' + foreign.id)).link, link);
+  const outside = cats + '/' + foreign.id;
+  await get(outside, 404);
+  await get(outside + '/usage', 404);
+  await del(outside, 404);
+  await patch(outside, { name: 'Wrong' }, 404);
+  await patch(outside + '/status', { isActive: false }, 404);
+  await post(cats, { name: 'Gmail', link, projectId: ids[1] }, 400);
+  await post(cats, { name: 'Gmail' }, 400);
+  assert.equal((await get(root + '/usage')).dependencies.passwordCategories, 3);
+
   assert.deepEqual(
     seeded.map((x) => x.name),
     ['Cprocket', 'Gmail', 'SOP'],
@@ -49,7 +69,7 @@ module.exports = async function passwordApi({
     (await get(cats + '/dropdown')).map((x) => x.name),
     ['Cprocket', 'G Suite'],
   );
-  const candidate = { name: '  Test    Category  ' };
+  const candidate = { link, name: '  Test    Category  ' };
   const replies = await Promise.all([raw('POST', cats, candidate), raw('POST', cats, candidate)]);
   assert.deepEqual(replies.map((r) => r.status).sort(), [201, 409]);
   const cat = (await replies.find((r) => r.status === 201).json()).data;
@@ -58,7 +78,7 @@ module.exports = async function passwordApi({
   assert.equal(cat.isActive, true);
   const categoryId = cat.id,
     category = cats + '/' + categoryId;
-  await post(cats, { name: 'test CATEGORY' }, 409);
+  await post(cats, { link, name: 'test CATEGORY' }, 409);
   await patch(category, { name: 'G Suite' }, 409);
   await patch(category, { name: 'TEST CATEGORY' });
   await patch(category + '/status', { isActive: false });
@@ -73,12 +93,19 @@ module.exports = async function passwordApi({
       accessGivenTo: [{ externalName: 'Agency' }, { userId: user.id }],
       forwardedTo: [{ externalName: 'Agency' }, { externalName: 'Partner' }],
     };
+  await post(url, { ...body, link }, 400);
   await post(url, body, 409);
   await patch(category + '/status', { isActive: true });
   await post(url, { ...body, accessGivenTo: [{ userId: me.id }, { userId: me.id }] }, 400);
   await post(url, { ...body, forwardedTo: [{ externalName: 'Agency', userId: me.id }] }, 400);
   await post(url, { ...body, categoryId: seeded[2].id }, 404);
   await post('projects/' + crypto.randomUUID() + '/passwords', body, 404);
+  const only = 'projects/' + (await post('projects', { name: 'Category only' })).id;
+  await post(only + '/password-categories', { name: 'Example', link });
+  assert.equal((await get(only + '/usage')).dependencies.passwordCategories, 1);
+  await del(only, 409);
+  await patch(only + '/status', { isActive: false }, 409);
+  await patch(only, { name: 'Renamed with category' });
   const spare = (await post('projects', { name: 'Unused for credentials' })).id;
   const unused = 'projects/' + spare;
   await patch(unused + '/status', { isActive: false });
@@ -102,16 +129,29 @@ module.exports = async function passwordApi({
   await post(url, body, 409);
   await post(other, {
     ...body,
-    categoryId: (await post(cats, { name: 'Same username' })).id,
+    categoryId: (await post(otherCats, { link, name: 'Same username' })).id,
     accessGivenTo: [],
   });
   await del(category, 409);
   await patch(category + '/status', { isActive: false }, 409);
-  await patch(category, { name: 'Updated Category' });
+  await patch(category, { name: 'Updated Category', link: 'https://example.com/login?lang=en' });
+  assert.equal((await get(item)).category.link, 'https://example.com/login?lang=en');
+  assert.equal((await get(url))[0].category.link, 'https://example.com/login?lang=en');
+  assert.equal(
+    (await get(cats + '?isInUse=true&requiresLinkSetup=false&search=example.com'))[0].id,
+    cat.id,
+  );
+  assert.equal(
+    (await get(root + '/password-audit-logs')).find(
+      (x) => x.categoryId === cat.id && x.action === 'CATEGORY_LINK_CHANGED',
+    ).previousHostname,
+    'accounts.google.com',
+  );
   assert.equal((await get(item)).category.name, 'Updated Category');
   assert.equal((await encrypted()).encryptedPassword, first.encryptedPassword);
-  await post(other, { ...body, accessGivenTo: [] });
-  assert.equal((await get(category + '/usage')).totalDependencies, 2);
+  await post(other, { ...body, accessGivenTo: [] }, 404);
+  await patch(item, { categoryId: foreign.id }, 404);
+  assert.equal((await get(category + '/usage')).totalDependencies, 1);
   await del(category, 409);
   const listed = (await get(cats + '?search=Updated'))[0];
   assert.ok(listed.isInUse && !listed.canDelete && !listed.canChangeStatus && listed.canEdit);
@@ -120,6 +160,7 @@ module.exports = async function passwordApi({
   await get(url, 403, token);
   await grant(['project.passwords.view']);
   await get(cats, 403, token);
+  await api('PATCH', category, 403, token, { link });
   await get(cats + '/dropdown', 200, token);
   await get(root + '/password-audit-logs', 403, token);
   await get(other, 403, token);
@@ -128,6 +169,7 @@ module.exports = async function passwordApi({
   await grant(['project.passwords.view', 'project.passwords.reveal']);
   await post(other + '/' + id + '/reveal', {}, 403, token);
   await api('PUT', path + '/projects', 200, admin, { projectIds: [] });
+  await get(cats + '/dropdown', 403, token);
   await get(item, 403, token);
   await patch(item, { accessGivenTo: [{ userId: user.id }] }, 400);
   await api('PUT', path + '/projects', 200, admin, { projectIds: [ids[0]] });
@@ -169,7 +211,7 @@ module.exports = async function passwordApi({
     accessGivenTo: [],
     forwardedTo: [{ externalName: 'Updated' }],
   });
-  assert.equal((await get(category + '/usage')).totalDependencies, 1);
+  assert.equal((await get(category + '/usage')).totalDependencies, 0);
   assert.equal((await get(item)).accessGivenTo.length, 0);
   assert.equal((await get(url + '?accessAs=Owner&twoFactorStatus=ENABLED'))[0].username, 'Changed');
   assert.equal((await encrypted()).encryptedPassword, first.encryptedPassword);
@@ -270,16 +312,16 @@ module.exports = async function passwordApi({
     .getRepository('PasswordAudit')
     .findBy({ action: 'PASSWORD_REVEAL_DENIED' });
   assert.ok(denials.length > 0 && denials.every((e) => !e.projectId && !e.passwordId));
-  await del(category, 409);
   await patch(category + '/status', { isActive: 'false' }, 400);
+  await del(category);
   await del(cats + '/' + seeded[2].id, 404);
-  await post(cats, { name: 'SOP' }, 409);
+  await post(cats, { link, name: 'SOP' }, 409);
 
   await api('DELETE', item, 403, token, auth);
   assert.ok(
     !JSON.stringify(logs).includes(password) && !JSON.stringify(logs).includes(replacement),
   );
-  const race = (await post(cats, { name: 'Race' })).id;
+  const race = (await post(cats, { link, name: 'Race' })).id;
   const results = await Promise.all([
     raw('DELETE', cats + '/' + race),
     raw('POST', url, { ...body, categoryId: race }),

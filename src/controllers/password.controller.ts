@@ -10,19 +10,28 @@ function page(res: Response, { data, total }: { data: unknown[]; total: number }
   ok(res, 'Records retrieved.', data, 200, pagination);
 }
 export const categories: RequestHandler = async (req, res) =>
-  page(res, await category.list(req.access!, res.locals.query));
+  page(res, await category.list(req.access!, res.locals.params.projectId, res.locals.query));
 export const dropdown: RequestHandler = async (req, res) =>
-  ok(res, 'Categories', await category.dropdown(res.locals.query.search));
+  ok(
+    res,
+    'Categories',
+    await category.dropdown(res.locals.params.projectId, res.locals.query.search),
+  );
 export const categoryInfo =
   (usage = false): RequestHandler =>
   async (req, res) =>
-    ok(res, 'Category', await category.details(req.access!, res.locals.params.id, usage));
+    ok(
+      res,
+      'Category',
+      await category.details(req.access!, res.locals.params.projectId, res.locals.params.id, usage),
+    );
 export const changeCategory: RequestHandler = async (req, res) => {
   res.locals.duplicateCode = 'PASSWORD_CATEGORY_ALREADY_EXISTS';
   const data = await category.write(
     req.access!,
     res.locals.policy,
-    res.locals.params?.id,
+    res.locals.params.projectId,
+    res.locals.params.id,
     req.method === 'DELETE' ? null : res.locals.body,
   );
   ok(res, 'Category saved.', data, req.method === 'POST' ? 201 : 200);

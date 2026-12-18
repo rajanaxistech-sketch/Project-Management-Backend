@@ -48,14 +48,20 @@ test('Postman covers the approved endpoints and both profiles', () => {
   assert.equal(expected.length, 46);
   expected.push(
     ...[
-      'POST /password-categories',
-      'GET /password-categories',
-      'GET /password-categories/{{passwordCategoryId}}',
-      'PATCH /password-categories/{{passwordCategoryId}}',
-      'DELETE /password-categories/{{passwordCategoryId}}',
-      'PATCH /password-categories/{{passwordCategoryId}}/status',
-      'GET /password-categories/dropdown',
-      'GET /password-categories/{{passwordCategoryId}}/usage',
+      'POST /projects/:id/password-categories',
+      'GET /projects/:id/password-categories',
+      'GET /projects/:id/password-categories/{{passwordCategoryId}}',
+      'PATCH /projects/:id/password-categories/{{passwordCategoryId}}',
+      'DELETE /projects/:id/password-categories/{{passwordCategoryId}}',
+      'PATCH /projects/:id/password-categories/{{passwordCategoryId}}/status',
+      'GET /projects/:id/password-categories/dropdown',
+      'GET /projects/:id/password-categories/{{passwordCategoryId}}/usage',
+      'POST /projects/:id/password-categories',
+      'GET /projects/:id/password-categories',
+      'GET /projects/:id/password-categories',
+      'PATCH /projects/:id/password-categories/{{passwordCategoryId}}',
+      'PATCH /projects/:id/password-categories/{{passwordCategoryId}}',
+      'PATCH /projects/:id/passwords/{{passwordId}}',
       'POST /projects/:id/passwords',
       'GET /projects/:id/passwords',
       'GET /projects/:id/passwords/{{passwordId}}',
@@ -90,6 +96,22 @@ test('Postman covers the approved endpoints and both profiles', () => {
       'GET /projects/:id/content-calendar/excel/export',
     ],
   );
+  for (const item of requests.filter((i) =>
+    /password-categories|passwords|password-audit-logs/.test(i.request.url),
+  )) {
+    const cmd = item.request.description.split('\n').find((x) => x.startsWith('curl '));
+    assert.ok(
+      cmd &&
+        fs
+          .readFileSync(
+            item.request.url.includes('password-categories')
+              ? 'docs/password-category-curl.md'
+              : 'docs/password-management-curl.md',
+            'utf8',
+          )
+          .includes(cmd),
+    );
+  }
   const tracker = paths.filter((p) => p.includes('/action-tracker'));
   const routes = fs.readFileSync('src/routes/action-tracker.routes.ts', 'utf8');
   const curl = fs.readFileSync('docs/action-tracker-curl.md', 'utf8');

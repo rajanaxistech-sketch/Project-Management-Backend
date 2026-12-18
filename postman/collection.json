@@ -3847,7 +3847,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/projects/{{projectId}}/usage",
-                "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                "description": "Project Usage Check. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$BASE_URL/projects/$PROJECT_ID/usage\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {
@@ -3866,21 +3866,10 @@
               ],
               "response": [
                 {
-                  "name": "OK",
-                  "originalRequest": {
-                    "method": "GET",
-                    "url": "{{baseUrl}}/projects/{{projectId}}/usage",
-                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
-                  },
-                  "status": "OK",
+                  "name": "Usage with categories",
                   "code": 200,
-                  "header": [
-                    {
-                      "key": "Content-Type",
-                      "value": "application/json"
-                    }
-                  ],
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Project Usage Check\",\n  \"data\": {\n    \"projectId\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"projectName\": \"Studio North\",\n    \"isInUse\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canDeactivate\": true,\n    \"canChangeStatus\": true,\n    \"dependencies\": {\n      \"assignedUsers\": 0,\n      \"passwords\": 0,\n      \"contentCalendar\": 0\n    },\n    \"totalDependencies\": 0\n  }\n}"
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"projectId\": \"{{projectId}}\",\n    \"isInUse\": true,\n    \"canDelete\": false,\n    \"totalDependencies\": 1,\n    \"dependencies\": {\n      \"passwordCategories\": 1,\n      \"passwords\": 0,\n      \"assignedUsers\": 0,\n      \"contentCalendar\": 0,\n      \"actionTracker\": 0,\n      \"documentFiles\": 0,\n      \"documentFolders\": 0\n    }\n  }\n}",
+                  "_postman_previewlanguage": "json"
                 }
               ]
             },
@@ -3889,7 +3878,7 @@
               "request": {
                 "method": "PATCH",
                 "url": "{{baseUrl}}/projects/{{projectId}}/status",
-                "description": "Requires Project Master menu access. Run Create first to populate projectId.",
+                "description": "Change Project Status. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$BASE_URL/projects/$PROJECT_ID/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"isActive\":false}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -3945,31 +3934,10 @@
                   "body": "{\n  \"success\": true,\n  \"message\": \"Change Project Status\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\",\n    \"name\": \"Studio North\",\n    \"isActive\": false\n  }\n}"
                 },
                 {
-                  "name": "PROJECT_IN_USE",
-                  "originalRequest": {
-                    "method": "PATCH",
-                    "url": "{{baseUrl}}/projects/{{projectId}}/status",
-                    "description": "Requires Project Master menu access. Run Create first to populate projectId.",
-                    "header": [
-                      {
-                        "key": "Content-Type",
-                        "value": "application/json"
-                      }
-                    ],
-                    "body": {
-                      "mode": "raw",
-                      "raw": "{\n  \"isActive\": false\n}"
-                    }
-                  },
-                  "status": "Conflict",
+                  "name": "Category dependency",
                   "code": 409,
-                  "header": [
-                    {
-                      "key": "Content-Type",
-                      "value": "application/json"
-                    }
-                  ],
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deactivated because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1,\n      \"passwords\": 0,\n      \"contentCalendar\": 0\n    },\n    \"totalDependencies\": 1\n  }\n}"
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"Project is in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false,\n    \"totalDependencies\": 1,\n    \"dependencies\": {\n      \"passwordCategories\": 1,\n      \"passwords\": 0,\n      \"assignedUsers\": 0,\n      \"contentCalendar\": 0,\n      \"actionTracker\": 0,\n      \"documentFiles\": 0,\n      \"documentFolders\": 0\n    }\n  }\n}",
+                  "_postman_previewlanguage": "json"
                 }
               ]
             },
@@ -3978,7 +3946,7 @@
               "request": {
                 "method": "DELETE",
                 "url": "{{baseUrl}}/projects/{{projectId}}",
-                "description": "Requires Project Master menu access. Run Create first to populate projectId."
+                "description": "Delete Project. Inherits bearer accessToken.\n\n~~~bash\ncurl --request DELETE \"$BASE_URL/projects/$PROJECT_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {
@@ -4014,416 +3982,9 @@
                   "body": "{\n  \"success\": true,\n  \"message\": \"Delete Project\",\n  \"data\": {\n    \"id\": \"cf3c623d-9106-45e3-a717-7693a959168e\"\n  }\n}"
                 },
                 {
-                  "name": "PROJECT_IN_USE",
-                  "originalRequest": {
-                    "method": "DELETE",
-                    "url": "{{baseUrl}}/projects/{{projectId}}",
-                    "description": "Requires Project Master menu access. Run Create first to populate projectId."
-                  },
-                  "status": "Conflict",
+                  "name": "Category dependency",
                   "code": 409,
-                  "header": [
-                    {
-                      "key": "Content-Type",
-                      "value": "application/json"
-                    }
-                  ],
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"This project cannot be deleted because it is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canEdit\": true,\n    \"canChangeStatus\": false,\n    \"canDeactivate\": false,\n    \"canDelete\": false,\n    \"dependencies\": {\n      \"assignedUsers\": 1,\n      \"passwords\": 0,\n      \"contentCalendar\": 0\n    },\n    \"totalDependencies\": 1\n  }\n}"
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "name": "Password Category Master",
-          "item": [
-            {
-              "name": "Create Category",
-              "request": {
-                "method": "POST",
-                "url": "{{baseUrl}}/password-categories",
-                "description": "Create Category. Inherits bearer accessToken.",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Workspace\"\n}"
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(201));",
-                      "if(pm.response.code===201){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "pm.environment.set('passwordCategoryId',pm.response.json().data.id);",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 201,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace\"\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Duplicate category",
-                  "code": 409,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Get All Categories",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/password-categories?page=1&limit=10&sortOrder=DESC&sortBy=name&search=Workspace&isActive=true",
-                "description": "Get All Categories. Inherits bearer accessToken."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Workspace\"\n    }\n  ]\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Get Category Details",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}",
-                "description": "Get Category Details. Inherits bearer accessToken."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace\"\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Update Category",
-              "request": {
-                "method": "PATCH",
-                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}",
-                "description": "Update Category. Inherits bearer accessToken.",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"name\": \"Workspace Demo\"\n}"
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace Demo\"\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Duplicate category",
-                  "code": 409,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Delete Category",
-              "request": {
-                "method": "DELETE",
-                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}",
-                "description": "Delete Category. Inherits bearer accessToken."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\"\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Category in use",
-                  "code": 409,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_IN_USE\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Change Category Status",
-              "request": {
-                "method": "PATCH",
-                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}/status",
-                "description": "Change Category Status. Inherits bearer accessToken.",
-                "header": [
-                  {
-                    "key": "Content-Type",
-                    "value": "application/json"
-                  }
-                ],
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"isActive\": false\n}"
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"name\": \"Workspace\",\n    \"isActive\": false\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Category in use",
-                  "code": 409,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_IN_USE\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Category Dropdown",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/password-categories/dropdown?search=Work",
-                "description": "Category Dropdown. Inherits bearer accessToken."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Workspace\"\n    }\n  ]\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Check Category Usage",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/password-categories/{{passwordCategoryId}}/usage",
-                "description": "Check Category Usage. Inherits bearer accessToken."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
-                      "if(pm.response.code===200){",
-                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"categoryId\": \"{{passwordCategoryId}}\",\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Invalid input",
-                  "code": 400,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Permission denied",
-                  "code": 403,
-                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_IN_USE\",\n  \"message\": \"Project is in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false,\n    \"totalDependencies\": 1,\n    \"dependencies\": {\n      \"passwordCategories\": 1,\n      \"passwords\": 0,\n      \"assignedUsers\": 0,\n      \"contentCalendar\": 0,\n      \"actionTracker\": 0,\n      \"documentFiles\": 0,\n      \"documentFolders\": 0\n    }\n  }\n}",
                   "_postman_previewlanguage": "json"
                 }
               ]
@@ -5225,6 +4786,491 @@
       "name": "Project Management",
       "item": [
         {
+          "name": "Password Category Management V6",
+          "item": [
+            {
+              "name": "Create Category",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Gmail\",\n  \"link\": \"https://accounts.google.com/\"\n}"
+                },
+                "description": "Create Category. Inherits bearer accessToken.\n\n~~~bash\ncurl --request POST \"$CATEGORY_URL\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"name\":\"Gmail\",\"link\":\"https://accounts.google.com/\"}'\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(201));",
+                      "if(pm.response.code===201)pm.environment.set(\"passwordCategoryId\",pm.response.json().data.id);",
+                      "if(pm.response.code<300)pm.environment.set(\"expectedLoginLink\",pm.response.json().data.link);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 201,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Gmail\",\n    \"link\": \"https://accounts.google.com/\",\n    \"isActive\": true,\n    \"requiresLinkSetup\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Duplicate category",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid link",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_PASSWORD_CATEGORY_LINK\",\n  \"message\": \"Provide a valid HTTPS login URL without credentials or tokens.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get All Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories?page=1&limit=10&sortBy=createdAt&sortOrder=DESC",
+                "header": [],
+                "description": "Get All Categories. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$CATEGORY_URL?page=1&limit=10&sortBy=createdAt&sortOrder=DESC\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));",
+                      "pm.test(\"Scoped categories\",()=>pm.response.json().data.forEach(c=>{if(c.projectId)pm.expect(c.projectId).to.eql(pm.variables.get(\"projectId\"));pm.expect(c).to.have.property(\"link\");if(c.id===pm.variables.get(\"passwordCategoryId\"))pm.expect(c.link).to.eql(pm.variables.get(\"expectedLoginLink\"));}));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"projectId\": \"{{projectId}}\",\n      \"name\": \"Gmail\",\n      \"link\": \"https://accounts.google.com/\",\n      \"isActive\": true,\n      \"requiresLinkSetup\": false,\n      \"canEdit\": true,\n      \"isInUse\": false,\n      \"canDelete\": true,\n      \"canChangeStatus\": true,\n      \"usageCount\": 0\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Get Category Details",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}",
+                "header": [],
+                "description": "Get Category Details. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$CATEGORY_URL/$CATEGORY_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Gmail\",\n    \"link\": \"https://accounts.google.com/\",\n    \"isActive\": true,\n    \"requiresLinkSetup\": false,\n    \"canEdit\": true,\n    \"isInUse\": false,\n    \"canDelete\": true,\n    \"canChangeStatus\": true,\n    \"usageCount\": 0\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project category",
+                  "code": 404,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_NOT_FOUND\",\n  \"message\": \"Password category not found.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Missing legacy link",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Gmail\",\n    \"link\": null,\n    \"isActive\": true,\n    \"requiresLinkSetup\": true,\n    \"canEdit\": true,\n    \"isInUse\": false,\n    \"canDelete\": true,\n    \"canChangeStatus\": true,\n    \"usageCount\": 0\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Category Name",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Google Workspace\"\n}"
+                },
+                "description": "Update Category Name. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$CATEGORY_URL/$CATEGORY_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"name\":\"Google Workspace\"}'\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Google Workspace\",\n    \"link\": \"https://accounts.google.com/\",\n    \"isActive\": true,\n    \"requiresLinkSetup\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Duplicate category",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Category Login Link",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"link\": \"https://accounts.google.com/?hl=en\"\n}"
+                },
+                "description": "Update Category Login Link. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$CATEGORY_URL/$CATEGORY_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"link\":\"https://accounts.google.com/?hl=en\"}'\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code<300)pm.environment.set(\"expectedLoginLink\",pm.response.json().data.link);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Gmail\",\n    \"link\": \"https://accounts.google.com/?hl=en\",\n    \"isActive\": true,\n    \"requiresLinkSetup\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid link",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_PASSWORD_CATEGORY_LINK\",\n  \"message\": \"Provide a valid HTTPS login URL without credentials or tokens.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Update Name and Link",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Gmail\",\n  \"link\": \"https://accounts.google.com/\"\n}"
+                },
+                "description": "Update Name and Link. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$CATEGORY_URL/$CATEGORY_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"name\":\"Gmail\",\"link\":\"https://accounts.google.com/\"}'\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code<300)pm.environment.set(\"expectedLoginLink\",pm.response.json().data.link);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Gmail\",\n    \"link\": \"https://accounts.google.com/\",\n    \"isActive\": true,\n    \"requiresLinkSetup\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Delete Category",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}",
+                "header": [],
+                "description": "Delete Category. Inherits bearer accessToken.\n\n~~~bash\ncurl --request DELETE \"$CATEGORY_URL/$CATEGORY_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "In use",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_IN_USE\",\n  \"message\": \"This password category is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Change Category Status",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}/status",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}"
+                },
+                "description": "Change Category Status. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$CATEGORY_URL/$CATEGORY_ID/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"isActive\":false}'\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordCategoryId}}\",\n    \"projectId\": \"{{projectId}}\",\n    \"name\": \"Gmail\",\n    \"link\": \"https://accounts.google.com/\",\n    \"isActive\": false,\n    \"requiresLinkSetup\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "In use",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_IN_USE\",\n  \"message\": \"This password category is currently in use.\",\n  \"data\": {\n    \"isInUse\": true,\n    \"canDelete\": false\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Incomplete category",
+                  "code": 422,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_LINK_NOT_CONFIGURED\",\n  \"message\": \"Configure a valid login link first.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Category Dropdown",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/dropdown?search=Gmail",
+                "header": [],
+                "description": "Category Dropdown. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$CATEGORY_URL/dropdown?search=Gmail\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));",
+                      "pm.test(\"Scoped categories\",()=>pm.response.json().data.forEach(c=>{if(c.projectId)pm.expect(c.projectId).to.eql(pm.variables.get(\"projectId\"));pm.expect(c).to.have.property(\"link\");if(c.id===pm.variables.get(\"passwordCategoryId\"))pm.expect(c.link).to.eql(pm.variables.get(\"expectedLoginLink\"));}));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Gmail\",\n      \"link\": \"https://accounts.google.com/\"\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Category Usage",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories/{{passwordCategoryId}}/usage",
+                "header": [],
+                "description": "Category Usage. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$CATEGORY_URL/$CATEGORY_ID/usage\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"categoryId\": \"{{passwordCategoryId}}\",\n    \"categoryName\": \"Gmail\",\n    \"projectId\": \"{{projectId}}\",\n    \"canEdit\": true,\n    \"isInUse\": false,\n    \"canDelete\": true,\n    \"canChangeStatus\": true,\n    \"usageCount\": 0,\n    \"totalDependencies\": 0\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Search Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories?page=1&limit=10&sortBy=createdAt&sortOrder=DESC&search=Gmail&isInUse=false&isActive=true",
+                "header": [],
+                "description": "Search Categories. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$CATEGORY_URL?page=1&limit=10&sortBy=createdAt&sortOrder=DESC&search=Gmail&isInUse=false&isActive=true\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));",
+                      "pm.test(\"Scoped categories\",()=>pm.response.json().data.forEach(c=>{if(c.projectId)pm.expect(c.projectId).to.eql(pm.variables.get(\"projectId\"));pm.expect(c).to.have.property(\"link\");if(c.id===pm.variables.get(\"passwordCategoryId\"))pm.expect(c.link).to.eql(pm.variables.get(\"expectedLoginLink\"));}));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"projectId\": \"{{projectId}}\",\n      \"name\": \"Gmail\",\n      \"link\": \"https://accounts.google.com/\",\n      \"isActive\": true,\n      \"requiresLinkSetup\": false,\n      \"canEdit\": true,\n      \"isInUse\": false,\n      \"canDelete\": true,\n      \"canChangeStatus\": true,\n      \"usageCount\": 0\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Categories Requiring Links",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories?page=1&limit=10&sortBy=createdAt&sortOrder=DESC&requiresLinkSetup=true",
+                "header": [],
+                "description": "Categories Requiring Links. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$CATEGORY_URL?page=1&limit=10&sortBy=createdAt&sortOrder=DESC&requiresLinkSetup=true\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(200));",
+                      "pm.test(\"Scoped categories\",()=>pm.response.json().data.forEach(c=>{if(c.projectId)pm.expect(c.projectId).to.eql(pm.variables.get(\"projectId\"));pm.expect(c).to.have.property(\"link\");if(c.id===pm.variables.get(\"passwordCategoryId\"))pm.expect(c.link).to.eql(pm.variables.get(\"expectedLoginLink\"));}));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"projectId\": \"{{projectId}}\",\n      \"name\": \"Gmail\",\n      \"link\": null,\n      \"isActive\": true,\n      \"requiresLinkSetup\": true,\n      \"canEdit\": true,\n      \"isInUse\": false,\n      \"canDelete\": true,\n      \"canChangeStatus\": true,\n      \"usageCount\": 0\n    }\n  ]\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
+              "name": "Duplicate Category Validation",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/password-categories",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \" gmail \",\n  \"link\": \"https://accounts.google.com/\"\n}"
+                },
+                "description": "Duplicate Category Validation. Inherits bearer accessToken.\n\n~~~bash\ncurl --request POST \"$CATEGORY_URL\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"name\":\" gmail \",\"link\":\"https://accounts.google.com/\"}'\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected status\",()=>pm.response.to.have.status(409));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Duplicate category",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "Password Management",
           "item": [
             {
@@ -5232,7 +5278,7 @@
               "request": {
                 "method": "POST",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords",
-                "description": "Create Credential. Inherits bearer accessToken.",
+                "description": "Create Credential. Inherits bearer accessToken.\n\n~~~bash\ncurl --request POST \"$PASSWORD_URL\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"categoryId\":\"'\"$CATEGORY_ID\"'\",\"username\":\"demo@example.invalid\",\"password\":\"dummy-credential\",\"comments\":\"Disposable test\",\"twoFactorStatus\":\"UNKNOWN\",\"accessAs\":\"Editor\",\"accessGivenTo\":[{\"userId\":\"'\"$USER_ID\"'\"}],\"forwardedTo\":[{\"externalName\":\"Agency\"}]}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -5283,15 +5329,27 @@
                   "code": 403,
                   "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
                   "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project category",
+                  "code": 404,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_NOT_FOUND\",\n  \"message\": \"Password category not found.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Incomplete category",
+                  "code": 422,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_LINK_NOT_CONFIGURED\",\n  \"message\": \"Configure a valid login link first.\"\n}",
+                  "_postman_previewlanguage": "json"
                 }
               ]
             },
             {
-              "name": "Get All Credentials",
+              "name": "Get All Credentials With Login Links",
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords?page=1&limit=10&sortOrder=DESC&categoryId={{passwordCategoryId}}&isActive=true&twoFactorStatus=UNKNOWN&search=demo&accessAs=Editor&sortBy=username",
-                "description": "Get All Credentials. Inherits bearer accessToken."
+                "description": "Get All Credentials With Login Links. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$PASSWORD_URL?page=1&limit=10&sortOrder=DESC&categoryId=$CATEGORY_ID&isActive=true&twoFactorStatus=UNKNOWN&search=demo&accessAs=Editor&sortBy=username\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {
@@ -5302,7 +5360,8 @@
                       "pm.test('Expected status',()=>pm.response.to.have.status(200));",
                       "if(pm.response.code===200){",
                       "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
+                      "}",
+                      "pm.test(\"Category from selected project\",()=>{const result=pm.response.json().data;const rows=Array.isArray(result)?result:[result];pm.expect(rows.length).above(0);rows.forEach(p=>{pm.expect(p.projectId).to.eql(pm.variables.get(\"projectId\"));pm.expect(p.category.id).to.eql(pm.variables.get(\"passwordCategoryId\"));pm.expect(p.category.link).to.eql(pm.variables.get(\"expectedLoginLink\"));pm.expect(p.passwordMasked).to.eql(\"********\");});});"
                     ]
                   }
                 }
@@ -5311,7 +5370,7 @@
                 {
                   "name": "Success",
                   "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordId}}\",\n      \"category\": {\n        \"id\": \"{{passwordCategoryId}}\",\n        \"name\": \"Workspace\"\n      },\n      \"username\": \"demo@example.invalid\",\n      \"passwordMasked\": \"********\"\n    }\n  ]\n}",
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{passwordId}}\",\n      \"category\": {\n        \"id\": \"{{passwordCategoryId}}\",\n        \"name\": \"Gmail\",\n        \"link\": \"https://accounts.google.com/\",\n        \"requiresLinkSetup\": false\n      },\n      \"username\": \"demo@example.invalid\",\n      \"passwordMasked\": \"********\",\n      \"projectId\": \"{{projectId}}\"\n    }\n  ]\n}",
                   "_postman_previewlanguage": "json"
                 },
                 {
@@ -5339,7 +5398,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
-                "description": "Get Credential Details. Inherits bearer accessToken."
+                "description": "Get Credential Details. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$PASSWORD_URL/$PASSWORD_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {
@@ -5350,7 +5409,8 @@
                       "pm.test('Expected status',()=>pm.response.to.have.status(200));",
                       "if(pm.response.code===200){",
                       "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
-                      "}"
+                      "}",
+                      "pm.test(\"Category from selected project\",()=>{const result=pm.response.json().data;const rows=Array.isArray(result)?result:[result];pm.expect(rows.length).above(0);rows.forEach(p=>{pm.expect(p.projectId).to.eql(pm.variables.get(\"projectId\"));pm.expect(p.category.id).to.eql(pm.variables.get(\"passwordCategoryId\"));pm.expect(p.category.link).to.eql(pm.variables.get(\"expectedLoginLink\"));pm.expect(p.passwordMasked).to.eql(\"********\");});});"
                     ]
                   }
                 }
@@ -5359,7 +5419,7 @@
                 {
                   "name": "Success",
                   "code": 200,
-                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\",\n    \"category\": {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Workspace\"\n    },\n    \"username\": \"demo@example.invalid\",\n    \"passwordMasked\": \"********\"\n  }\n}",
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\",\n    \"category\": {\n      \"id\": \"{{passwordCategoryId}}\",\n      \"name\": \"Gmail\",\n      \"link\": \"https://accounts.google.com/\",\n      \"requiresLinkSetup\": false\n    },\n    \"username\": \"demo@example.invalid\",\n    \"passwordMasked\": \"********\",\n    \"projectId\": \"{{projectId}}\"\n  }\n}",
                   "_postman_previewlanguage": "json"
                 },
                 {
@@ -5387,7 +5447,7 @@
               "request": {
                 "method": "PATCH",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
-                "description": "Update Credential. Inherits bearer accessToken.",
+                "description": "Update Credential. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$PASSWORD_URL/$PASSWORD_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"comments\":\"Updated\",\"forwardedTo\":[]}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -5441,11 +5501,81 @@
               ]
             },
             {
+              "name": "Change Credential Category",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
+                "description": "Change Credential Category. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$PASSWORD_URL/$PASSWORD_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"categoryId\":\"'\"$CATEGORY_ID\"'\"}'\n~~~",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"categoryId\": \"{{passwordCategoryId}}\"\n}"
+                }
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Expected status',()=>pm.response.to.have.status(200));",
+                      "if(pm.response.code===200){",
+                      "pm.test('Successful response',()=>pm.expect(pm.response.json().success).to.eql(true));",
+                      "}"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Success",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{passwordId}}\"\n  }\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Invalid input",
+                  "code": 400,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_REQUEST\",\n  \"message\": \"Invalid request.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Permission denied",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"ACCESS_DENIED\",\n  \"message\": \"Access denied\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project denial",
+                  "code": 403,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PROJECT_ACCESS_DENIED\",\n  \"message\": \"Project access denied.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Cross-project category",
+                  "code": 404,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_NOT_FOUND\",\n  \"message\": \"Password category not found.\"\n}",
+                  "_postman_previewlanguage": "json"
+                },
+                {
+                  "name": "Incomplete category",
+                  "code": 422,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"PASSWORD_CATEGORY_LINK_NOT_CONFIGURED\",\n  \"message\": \"Configure a valid login link first.\"\n}",
+                  "_postman_previewlanguage": "json"
+                }
+              ]
+            },
+            {
               "name": "Delete Credential",
               "request": {
                 "method": "DELETE",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}",
-                "description": "Delete Credential. Inherits bearer accessToken. Supply your own disposable login password for this operation.",
+                "description": "Delete Credential. Inherits bearer accessToken.\n\n~~~bash\ncurl --request DELETE \"$PASSWORD_URL/$PASSWORD_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"currentPassword\":\"dummy-login-password\"}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -5509,7 +5639,7 @@
               "request": {
                 "method": "POST",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/reveal",
-                "description": "Reveal Password. Inherits bearer accessToken. Supply your own disposable login password for this operation.",
+                "description": "Reveal Password. Inherits bearer accessToken.\n\n~~~bash\ncurl --request POST \"$PASSWORD_URL/$PASSWORD_ID/reveal\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"currentPassword\":\"dummy-login-password\"}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -5570,11 +5700,11 @@
               ]
             },
             {
-              "name": "Change Stored Password",
+              "name": "Update Stored Password",
               "request": {
                 "method": "PATCH",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/password",
-                "description": "Change Stored Password. Inherits bearer accessToken. Supply your own disposable login password for this operation.",
+                "description": "Update Stored Password. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$PASSWORD_URL/$PASSWORD_ID/password\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"currentPassword\":\"dummy-login-password\",\"newPassword\":\"dummy-replacement\"}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -5634,11 +5764,11 @@
               ]
             },
             {
-              "name": "Change Credential Status",
+              "name": "Change Status",
               "request": {
                 "method": "PATCH",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/status",
-                "description": "Change Credential Status. Inherits bearer accessToken.",
+                "description": "Change Status. Inherits bearer accessToken.\n\n~~~bash\ncurl --request PATCH \"$PASSWORD_URL/$PASSWORD_ID/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data '{\"isActive\":false}'\n~~~",
                 "header": [
                   {
                     "key": "Content-Type",
@@ -5696,7 +5826,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/projects/{{projectId}}/passwords/{{passwordId}}/history?page=1&limit=10&sortOrder=DESC",
-                "description": "Credential History. Inherits bearer accessToken."
+                "description": "Credential History. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$PASSWORD_URL/$PASSWORD_ID/history?page=1&limit=10&sortOrder=DESC\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {
@@ -5744,7 +5874,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/projects/{{projectId}}/users/dropdown",
-                "description": "Project Users Dropdown. Inherits bearer accessToken."
+                "description": "Project Users Dropdown. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$BASE_URL/projects/$PROJECT_ID/users/dropdown\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {
@@ -5792,7 +5922,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/projects/{{projectId}}/password-audit-logs?page=1&limit=10&sortOrder=DESC&passwordId={{passwordId}}&performedBy={{userId}}&action=PASSWORD_CHANGED&from=2026-01-01T00:00:00Z&to=2030-01-01T00:00:00Z",
-                "description": "Password Audit Logs. Inherits bearer accessToken."
+                "description": "Password Audit Logs. Inherits bearer accessToken.\n\n~~~bash\ncurl --request GET \"$BASE_URL/projects/$PROJECT_ID/password-audit-logs?page=1&limit=10&sortOrder=DESC&passwordId=$PASSWORD_ID&performedBy=$USER_ID&action=PASSWORD_CHANGED&from=2026-01-01T00:00:00Z&to=2030-01-01T00:00:00Z\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
               },
               "event": [
                 {

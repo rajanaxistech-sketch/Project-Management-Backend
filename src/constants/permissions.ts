@@ -24,6 +24,14 @@ export const catalog: MenuGroup[] = [
     icon: 'Briefcase',
     children: [
       {
+        key: 'settings.password_categories',
+        label: 'Password Category Management',
+        icon: 'Tag',
+        routePath: '/project/password-categories',
+        dataScope: 'PROJECT',
+        actions: standard,
+      },
+      {
         key: 'project.passwords',
         label: 'Password Management',
         icon: 'Key',
@@ -94,14 +102,6 @@ export const catalog: MenuGroup[] = [
         routePath: '/settings/projects',
         dataScope: 'GLOBAL',
         actions: ['view'],
-      },
-      {
-        key: 'settings.password_categories',
-        label: 'Password Category Master',
-        icon: 'Tag',
-        routePath: '/settings/password-categories',
-        dataScope: 'GLOBAL',
-        actions: standard,
       },
     ],
   },

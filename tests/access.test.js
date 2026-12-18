@@ -42,16 +42,22 @@ test('menu order, scope, action filtering and permission matrix', () => {
   );
   assert.deepEqual(
     groups[1].children.map((c) => c.label),
-    ['Role Management', 'User Management', 'Project Master', 'Password Category Master'],
+    ['Role Management', 'User Management', 'Project Master'],
   );
   assert.deepEqual(
     groups[0].children.map((c) => c.label),
-    ['Password Management', 'Content Calendar', 'Action Tracker', 'Document Library'],
+    [
+      'Password Category Management',
+      'Password Management',
+      'Content Calendar',
+      'Action Tracker',
+      'Document Library',
+    ],
   );
   const children = groups.flatMap((g) => g.children);
   assert.equal(new Set(children.map((c) => c.routePath)).size, 8);
   for (const [i, c] of children.entries()) {
-    assert.equal(c.dataScope, i < 4 ? 'PROJECT' : 'GLOBAL');
+    assert.equal(c.dataScope, i < 5 ? 'PROJECT' : 'GLOBAL');
     assert.ok(c.icon);
     assert.ok(c.actions.some((a) => a.key === c.key + '.view'));
   }

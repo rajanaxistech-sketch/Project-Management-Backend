@@ -12,7 +12,7 @@ import { ApiError } from '../utils/api-error';
 import { verifyPassword } from '../utils/password';
 import { adminWrite } from './access.service';
 import { lockActiveProjects } from './project.service';
-import { findCategory } from './password-category.service';
+import { findCategory, requireLink } from './password-category.service';
 import { encryptCredential, decryptCredential } from './password-encryption.service';
 import { lockAccount } from '../repositories/user.repository';
 import {
@@ -52,7 +52,12 @@ function dto(a: Access, p: Credential) {
     createdAt,
     updatedAt,
     passwordUpdatedAt,
-    category: { id: p.categoryId, name: p.category.name },
+    category: {
+      id: p.categoryId,
+      name: p.category.name,
+      link: p.category.link,
+      requiresLinkSetup: !p.category.link,
+    },
     passwordMasked: '********',
     canEdit: allowed('edit'),
     canDelete: allowed('delete'),
@@ -81,7 +86,9 @@ export async function details(a: Access, projectId: string, id: string) {
       .map((r) => {
         if (!r.userId) return { externalName: r.externalName };
         const user = userMap.get(r.userId.toLowerCase());
-        return user ? { userId: r.userId, name: user.name, email: user.email } : { userId: r.userId };
+        return user
+          ? { userId: r.userId, name: user.name, email: user.email }
+          : { userId: r.userId };
       });
   return {
     ...dto(a, p),
@@ -156,8 +163,8 @@ export function write(
     checkProject(current, projectId);
     const actor = a.account.id;
     const categoryId = op.kind === 'create' || op.kind === 'edit' ? op.body.categoryId : undefined;
-    if (categoryId) {
-      const category = await findCategory(m, categoryId, true);
+    const category = categoryId ? await findCategory(m, projectId, categoryId, true) : undefined;
+    if (category) {
       if (!category.isActive)
         throw new ApiError(409, 'Category inactive.', 'PASSWORD_CATEGORY_INACTIVE');
     }
@@ -165,6 +172,7 @@ export function write(
       op.kind === 'create'
         ? m.create(Credential, { id: randomUUID(), projectId, createdBy: actor, isActive: true })
         : await credential(m, projectId, id!, op.kind === 'reveal' ? 'reveal' : 'write');
+    if (category && category.id !== p.categoryId) requireLink(category);
     const log = (action: string, changedFields: string[] = [], counts?: Record<string, number>) =>
       m.insert(PasswordAudit, {
         action,

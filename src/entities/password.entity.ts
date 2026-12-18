@@ -1,5 +1,6 @@
 import {
   Entity,
+  Unique,
   Index,
   Column,
   ManyToOne,
@@ -19,6 +20,12 @@ abstract class Recoverable extends Managed {
 }
 @Entity('password_categories')
 @Index(['isActive', 'deletedAt'])
+@Unique('category_project_identity', ['id', 'projectId'])
+@Index('category_active', ['projectId', 'isActive'])
+@Index('category_deleted', ['projectId', 'deletedAt'])
+@(sqlServer
+  ? Index('category_project_name', ['projectId', 'name'], { unique: true })
+  : Index('category_project_name', { synchronize: false }))
 @Check(
   'category_spaces',
   sqlServer
@@ -28,9 +35,14 @@ abstract class Recoverable extends Managed {
 export class PasswordCategory extends Recoverable {
   @Column({
     length: 150,
-    ...(sqlServer ? { unique: true, collation: 'Latin1_General_100_CI_AS_SC' } : {}),
+    ...(sqlServer ? { collation: 'Latin1_General_100_CI_AS_SC' } : {}),
   })
   name!: string;
+  @Index('category_project') @Column({ type: uuid, name: 'project_id' }) projectId!: string;
+  @ManyToOne(() => Project, { nullable: false })
+  @JoinColumn({ name: 'project_id', foreignKeyConstraintName: 'category_project_fk' })
+  project!: Project;
+  @Column({ type: String, length: 2048, nullable: true }) link!: string | null;
   @Index({ unique: true, where: 'seed_key IS NOT NULL' })
   @Column({ length: 30, name: 'seed_key', nullable: true })
   seedKey?: string;
@@ -49,7 +61,14 @@ export class ProjectPassword extends Recoverable {
   project!: Project;
   @Index() @Column({ type: uuid, name: 'category_id' }) categoryId!: string;
   @ManyToOne(() => PasswordCategory, { nullable: false })
-  @JoinColumn({ name: 'category_id' })
+  @JoinColumn([
+    {
+      name: 'project_id',
+      referencedColumnName: 'projectId',
+      foreignKeyConstraintName: 'password_project_category_fk',
+    },
+    { name: 'category_id', referencedColumnName: 'id' },
+  ])
   category!: PasswordCategory;
   @Index()
   @Column({ length: 255, collation: sqlServer ? 'Latin1_General_100_BIN2' : 'C' })
@@ -110,6 +129,9 @@ export class PasswordAudit extends Mapping {
   @ManyToOne(() => PasswordCategory)
   @JoinColumn({ name: 'category_id' })
   category?: PasswordCategory;
+  @Column({ type: uuid, name: 'legacy_category_id', nullable: true }) legacyCategoryId?: string;
+  @Column({ length: 255, name: 'previous_hostname', nullable: true }) previousHostname?: string;
+  @Column({ length: 255, name: 'new_hostname', nullable: true }) newHostname?: string;
   @Column({ length: 50 }) action!: string;
   @Column({ type: 'simple-json', name: 'changed_fields' }) changedFields!: string[];
   @Column({ type: 'simple-json', nullable: true }) counts?: Record<string, number>;

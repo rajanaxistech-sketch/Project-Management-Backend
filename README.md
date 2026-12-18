@@ -45,7 +45,7 @@ The root selector chooses exactly one file on startup and each CLI invocation. R
 - `npm run database` is the only setup command for the schema. Server startup and build never migrate, synchronize or seed. Local synchronization is limited to loopback. The CLI checks the schema diff before applying it and rejects destructive operations. Back up any populated database first.
 - For local migration mode, start with a separate empty database and set LOCAL_DB_SYNCHRONIZE=false. SQL Server migrations live under `src/database/migrations/mssql`. Generate changes against a local migration baseline using `npm run migration:generate -- ChangeName` and review the SQL. Synchronization leaves no migration history. Do not switch an existing synchronized database directly to migration mode.
 - Stage runs only the PostgreSQL migrations directly under `src/database/migrations`. Verify each migration and its rollback on an isolated PostgreSQL copy before deployment. Check for duplicate normalized names/emails and oversized historical values. Back up before applying the schema. The upgrade preserves IDs, existing account roles, display names, settings and hashes. It leaves ADMIN as an ordinary role. Choose a **new, unused** bootstrap email before the first upgrade, then explicitly review previous administrators and assign access. Existing ADMIN users do not automatically gain access to every project.
-- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates eleven menu nodes, fifty actions, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, the three global password categories, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
+- `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates the menu and action catalog, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
 - Source checkouts use ts-node. Compiled releases use dist and the same CLI wrapper. Review both drivers when changing a mapped column or SQL expression.
 
 ## 4. Authentication and authorization
@@ -92,7 +92,7 @@ Try `GET /api/v1/projects?page=1&limit=10&search=studio&isActive=true&sortBy=cre
 PATCH the project with `{"name":"Studio UK"}` even when assigned. Send `{"isActive":false}` to its status endpoint to deactivate or true to reactivate. Every retained user_projects row blocks deletion and deactivation, even for Super Admin. A conflict returns HTTP 409 as in this abbreviated example.
 
 ```json
-{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1,"passwords":0,"contentCalendar":0,"actionTracker":0}}}
+{"success":false,"code":"PROJECT_IN_USE","message":"This project cannot be deleted because it is currently in use.","data":{"isInUse":true,"canDelete":false,"dependencies":{"assignedUsers":1,"passwordCategories":0,"passwords":0,"contentCalendar":0,"actionTracker":0}}}
 ```
 
 Deleted projects return 404. Failed dependency checks abort writes with 500. Inactive and deleted projects cannot receive new assignments.
@@ -102,7 +102,7 @@ Deleted projects return 404. Failed dependency checks abort writes with 500. Ina
 1. Add an indexed project_id foreign key with NO ACTION. Validate projectAccess and scope every query by authorized UUID.
 2. Before inserting or moving data, call `await lockActiveProjects(manager, [projectId])` from `src/services/project.service.ts` within the write transaction. Keep the lock through commit. A foreign key alone cannot protect soft deletion.
 3. Add a grouped reader to `sources` in `src/services/project-usage.service.ts`. Return projectId and count per requested project, selecting 1 per group when detailed is false. Include inactive, archived, completed and recoverable rows using withDeleted() where relevant. Exclude audit-only entries. Propagate query failures.
-4. Add database lifecycle and concurrency tests. User assignments, retained project passwords, actions and calendar records block deletion and deactivation. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
+4. Add database lifecycle and concurrency tests. User assignments, password categories, retained project passwords, actions and calendar records block deletion and deactivation. The unit tests in tests/project.test.js use doubles for future modules. The HTTP suite in tests/api.test.js and tests/project-api.js uses the isolated SQL Server profile in section 7.
 
 ## 5. Postman workflow
 
@@ -289,13 +289,49 @@ when new defaults are required.
 - **401 or 403** — Log in again and verify the active role. Select the
   correct Postman profile and ensure the Bearer token was saved.
 
-## 10. Password Category Master and Password Management
+## 10. Password Category Management and Password Management V6
 
-Categories are global. Each project_passwords row references one project and one password_categories row by UUID. Foreign keys use NO ACTION. The service locks access, the active project and any target category in the write transaction before it creates or reassigns credentials. Category deletion and deactivation check all projects. Project Master checks user assignments and passwords. Both include inactive and recoverable soft-deleted credentials. A dependency returns 409 even for Super Admin. Check failures abort the write. Renames preserve IDs, ciphertext, recipients and ownership. No purge or restore API exists.
+Previously all projects shared a global category list. Each category now belongs to one project. Both Healtheria and Cleopia Fragrances can have Gmail with independent links and IDs. The API trims names, collapses spaces, preserves display case and accepts 2-150 characters without controls. Inactive and soft-deleted names stay reserved within their project. PostgreSQL indexes project_id and lower(name). SQL Server uses its case-insensitive name collation. The composite foreign key pairs category_id and project_id with the same category and project. Business records use NO ACTION.
 
-### Setup and deployment
+### Client changes
 
-1. Follow sections 1–3 to install with `npm install` and select the profile in `.env`. Run `npm run database` for schema only and `npm run seeders` for menu grants and initial categories Gmail, SOP and Cprocket. Stable seed keys preserve deliberate renames and deletions. No account credentials are seeded in this module.
+The former global `/api/v1/password-categories` endpoints return 404. Use the selected project's UUID in every route below and refresh the dropdown on project changes. The menu moves under Project Management at `/project/password-categories` with PROJECT scope. The seeder updates the existing node by key and preserves dynamic grants. No categories or login links are seeded. Use the [category cURL guide](docs/password-category-curl.md) and [credential and Project Master cURL guide](docs/password-management-curl.md).
+
+Create with `{"name":"Gmail","link":"https://accounts.google.com/"}`. PATCH either field or both. The route supplies ownership. Login links must be absolute HTTPS URLs of at most 2048 characters. Paths and safe query parameters are preserved. Controls, user information and recognized secret or session parameters are rejected. Only use verified public login pages. Syntax checks cannot establish domain ownership or detect arbitrary secrets. The server never contacts the destination. PATCH requests containing link require a token issued within ten minutes of login. Sign in again on REAUTHENTICATION_REQUIRED. Audit entries include project, category, actor, time and old/new hostnames without the path or query.
+
+List and detail responses retain masking and add the current joined category, for example
+
+```json
+{"passwordMasked":"********","category":{"id":"22222222-2222-4222-8222-222222222222","name":"Gmail","link":"https://accounts.google.com/","requiresLinkSetup":false}}
+```
+
+Display login links for manual navigation only. Never send link in credential bodies. The dropdown returns id, name and link for active, configured categories, sorted by name. Category lists support isInUse and requiresLinkSetup plus search across names and links. A null link means requiresLinkSetup is true. Existing passwords remain available under normal access controls. Creating or reassigning credentials and activating a category require a configured link. Link changes appear on the next read without password updates or caching.
+
+Writes lock access, project and category in order. Any retained credential blocks deletion and deactivation of its category, even for Super Admin. Names and links remain editable. Project usage includes dependencies.passwordCategories alongside other modules. Even unused and recoverable deleted categories block project deletion and deactivation. Renames preserve IDs.
+
+### Safe upgrade from global categories
+
+1. Stop writers and take a full database backup, including nonce reservations, audit logs and migration history. Secure all historical key versions separately and verify restoration. Rehearse on an isolated copy. Never generate replacement keys for existing data. Inventory key versions using the query below.
+2. Run `npm install`, `npm run typecheck`, `npm run lint` and `npm run build`. Check the selected profile and database. Keep the existing migration mode. PostgreSQL and SQL Server use migration 1798070400000. Guarded local SQL Server synchronization runs the same upgrade before diffing legacy tables. Never enable synchronization on a migration-managed database.
+3. Run `npm run database` once while writes are stopped. This is the migration command. It does not seed. The transaction locks the relevant tables, checks legacy references, validates authenticated decryption before and after mapping and prints aggregate counts before commit. Confirm CLI success. Allow maintenance time for two full credential scans. A missing key, corrupt tag, unknown foreign key or ambiguous mapping stops the upgrade. Resolve the reported conflict on a copy before retrying.
+4. Review `password_category_archive` (original snapshot) and `password_category_map` (old_id, project_id, new_id). One project keeps the original ID. Further project IDs get deterministic copies. The migration updates credential category references only. It preserves IDs, project IDs, timestamps, usernames, AES-GCM values, recipients and password history. Global category audit events retain the original ID in legacy_category_id. Project-specific events follow the mapping. Unused categories remain only in the archive. Review them with the query below and recreate only confirmed business needs via the API. Fresh synchronized installations have no legacy archive.
+5. Run `npm run seeders` separately, then `npm start`. Verify scoped access, counts and dropdowns. Category managers should filter by `requiresLinkSetup=true` and PATCH verified links. Check all retained rows, including soft-deleted rows, before any later hardening. Only after zero nulls, update entity nullability and apply a reviewed migration using `ALTER TABLE password_categories ALTER COLUMN link SET NOT NULL` on PostgreSQL or `ALTER TABLE password_categories ALTER COLUMN link nvarchar(2048) NOT NULL` on SQL Server. Keep nullable if any historical link is unknown.
+6. For rollback before commit, let the transaction abort. After commit, stop writes, preserve a copy of the upgraded database, reconcile any subsequent changes and restore the verified backup with the matching application and key versions. A down migration cannot safely merge divergent categories. Verify decryption and follow the nonce recovery guidance below before reopening writes.
+
+```sql
+SELECT a.id, a.name FROM password_category_archive a
+WHERE NOT EXISTS (SELECT 1 FROM password_category_map m WHERE m.old_id=a.id);
+SELECT COUNT(*) AS missing_links FROM password_categories WHERE link IS NULL;
+SELECT COUNT(*) AS mismatches FROM project_passwords p
+LEFT JOIN password_categories c ON c.id=p.category_id AND c.project_id=p.project_id
+WHERE c.id IS NULL;
+```
+
+Run `node --test tests/password-migration.test.js` for an isolated PGlite migration with real SQL and test-only encryption keys. For native PostgreSQL set PMS_V6_PG_PORT and PMS_V6_PG_SECRET for an empty loopback pms_v6_test database owned by test. For SQL Server set PMS_V6_TEST_DIR to a separate local profile directory with an empty loopback database named pms_<hex>_test and disposable administrator settings. Run one engine at a time. Both native modes populate the disposable database. Use a different fresh profile for the HTTP suite in section 7.
+
+### Fresh setup and deployment
+
+1. Install with `npm install` and select the profile as described in sections 1-3. Run `npm run database` and then `npm run seeders`. New projects start with no categories.
 2. Generate a separate 32-byte key for each environment in a private terminal with `node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64'))"`. Deliver it via a secret manager or the protected profile file. Process variables override profile encryption settings. Never put keys in source control, shell history, logs, Postman or the database. Keep them separate from JWT, SMTP, admin and database secrets.
 3. Set `PASSWORD_ENCRYPTION_ACTIVE_KEY_VERSION=v1` and populate `PASSWORD_ENCRYPTION_KEY_V1` with the generated standard base64 value. Missing or malformed required key material returns 503 during encryption or decryption. Other modules and masked reads remain available. Login hashing stays on bcrypt.
 4. Run `npm run dev` locally. For a VPS use `npm run build` then `npm start`. Follow section 8. Keep the server loopback-only. Terminate HTTPS at the trusted proxy and overwrite X-Forwarded-Proto. Stage requires secure requests on these routes. Disable request and response body capture, database parameter logging, tracing payloads and proxy caching. Keep credentials out of URLs.
@@ -303,26 +339,26 @@ Categories are global. Each project_passwords row references one project and one
 
 ### Encryption and recovery
 
-AES-256-GCM uses a random 12-byte IV, a 16-byte authentication tag and authenticated project and credential UUIDs. Only reveal selects encrypted fields. Normal responses use eight asterisks. The password_nonces table reserves each IV by SHA-256 key fingerprint, including after replacement. Writes stop at one million committed encryptions per key. Monitor counts grouped by fingerprint, rotate ahead of the limit and never share keys across databases. Preserve this table with the database.
+AES-256-GCM uses a random 12-byte IV, a 16-byte authentication tag and authenticated project and credential UUIDs. Among API operations only reveal selects encrypted fields. Normal responses use eight asterisks. The password_nonces table reserves each IV by SHA-256 key fingerprint, including after replacement. Writes stop at one million committed encryptions per key. Monitor counts grouped by fingerprint, rotate ahead of the limit and never share keys across databases. Preserve this table with the database.
 
 For rotation, provision a fresh PASSWORD_ENCRYPTION_KEY_V2 on every server while retaining V1. Set the active version to v2 and restart all instances. New and replaced passwords use v2. Inventory versions with `SELECT key_version, COUNT(*) FROM project_passwords GROUP BY key_version`. To re-encrypt an active record, an authorized operator can reveal it and immediately submit the unchanged value through the stored-password endpoint using a trusted client with logging disabled. This updates passwordUpdatedAt and audits both operations. There is no bulk export or background re-encryption. Retain old keys for inactive and deleted rows and every backup that requires them. Back keys up separately with restricted, audited access and test restoration in isolation. After restoring an older database snapshot, provision a fresh active version before accepting writes. Lost keys cannot be recovered from ciphertext.
 
 ### Authorization and usage
 
-The existing permission catalog supplies settings.password_categories and project.passwords. Each needs view plus the applicable create, edit, delete, change_status or reveal action. Stored-password replacement requires edit. Only Super Admin gets the global category counts and project-wide audit feed. Project Master administrators see aggregate project dependencies. Password Management users may read the category dropdown. Other credential operations require an active project in the live assignment list or Super Admin access. Recipient tracking grants no permissions and sends no messages.
+The existing permission catalog supplies settings.password_categories and project.passwords. Each needs view plus the applicable create, edit, delete, change_status or reveal action. Stored-password replacement requires edit. Only Super Admin gets the project category counts and project-wide audit feed. Project Master administrators see aggregate project dependencies. Password Management users may read the category dropdown. Other credential operations require an active project in the live assignment list or Super Admin access. Recipient tracking grants no permissions and sends no messages.
 
 Send a bearer token to the following paths under `/api/v1`. Each reveal, stored-password replacement and credential deletion requires the caller's own application login password in currentPassword, including for Super Admin. Verification applies only to that request. No reusable verification window or separate endpoint exists. Pass the JSON body through the proxy even for DELETE. Each process limits these operations collectively to 20 attempts per user per five minutes and reveals to 10 per credential per five minutes. Use a shared limiter before scaling across workers. Reveal returns data.password only after authentication, tag verification and audit commit. Responses prohibit caching. Replacement changes only the stored value.
 
 | Method | Path | Operation | Body fields |
 | --- | --- | --- | --- |
-| POST | `/password-categories` | Create Category | `name` |
-| GET | `/password-categories` | Get All Categories | — |
-| GET | `/password-categories/:id` | Get Category Details | — |
-| PATCH | `/password-categories/:id` | Update Category | `name` |
-| DELETE | `/password-categories/:id` | Delete Category | — |
-| PATCH | `/password-categories/:id/status` | Change Category Status | `isActive` |
-| GET | `/password-categories/dropdown` | Category Dropdown | — |
-| GET | `/password-categories/:id/usage` | Check Category Usage | — |
+| POST | `/projects/:projectId/password-categories` | Create Category | `name`, `link` |
+| GET | `/projects/:projectId/password-categories` | Get All Categories | — |
+| GET | `/projects/:projectId/password-categories/:id` | Get Category Details | — |
+| PATCH | `/projects/:projectId/password-categories/:id` | Update Category | `name` and/or `link` |
+| DELETE | `/projects/:projectId/password-categories/:id` | Delete Category | — |
+| PATCH | `/projects/:projectId/password-categories/:id/status` | Change Category Status | `isActive` |
+| GET | `/projects/:projectId/password-categories/dropdown` | Category Dropdown | — |
+| GET | `/projects/:projectId/password-categories/:id/usage` | Check Category Usage | — |
 | POST | `/projects/:projectId/passwords` | Create Credential | `categoryId`, `username`, `password`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo`, `forwardedTo` |
 | GET | `/projects/:projectId/passwords` | Get All Credentials | — |
 | GET | `/projects/:projectId/passwords/:id` | Get Credential Details | — |

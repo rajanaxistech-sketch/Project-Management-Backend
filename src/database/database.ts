@@ -1,3 +1,4 @@
+import { PasswordCategoryV61798070400000 } from './password-category-upgrade';
 import { ProjectMaster1797552000000 } from './migrations/mssql/1797552000000-ProjectMaster';
 import { backfillTracker } from './tracker-upgrade';
 import { source } from './data-source';
@@ -11,10 +12,14 @@ void run(async () => {
       "SELECT name FROM sys.tables WHERE is_ms_shipped=0 AND schema_id=SCHEMA_ID('dbo')",
     );
     const expected = new Set(source.entityMetadatas.map((e) => e.tableName));
+    expected.add('password_category_archive');
+    expected.add('password_category_map');
     if (existing.some((t) => !expected.has(t.name)))
       throw Error(
         'Unexpected tables or migration history. Review database before synchronization.',
       );
+    if (existing.some((t) => t.name === 'password_categories'))
+      await source.transaction((m) => new PasswordCategoryV61798070400000().up(m.queryRunner!));
     // Apply the reviewed widening in place. Never let sync drop/recreate the name column.
     if (existing.some((t) => t.name === 'projects')) {
       await source.transaction(async (m) => {

@@ -8,8 +8,8 @@ import { auth } from '../middlewares/auth.middleware';
 import { permit } from '../middlewares/permission.middleware';
 import { validate } from '../middlewares/validate.middleware';
 import * as v from '../validators/password.validator';
-import { status, list } from '../validators/project.validator';
-import { idParams } from '../validators/common.validator';
+import { status } from '../validators/project.validator';
+
 import * as c from '../controllers/password.controller';
 import { menu as categories } from '../services/password-category.service';
 import { menu as passwords, checkProject } from '../services/project-password.service';
@@ -29,8 +29,27 @@ const body =
     if (!result.success) {
       const issue = result.error.issues[0];
       const field = String(issue.path[0]);
+      if (field === 'name' || field === 'link') {
+        const value = req.body?.[field];
+        const type = field === 'name' ? 'PASSWORD_CATEGORY_NAME' : 'PASSWORD_CATEGORY_LINK';
+        if (value == null || (typeof value === 'string' && !value.trim()))
+          throw new ApiError(400, 'Category ' + field + ' is required.', type + '_REQUIRED');
+        if (
+          field === 'link' &&
+          typeof value === 'string' &&
+          /^[a-z][a-z0-9+.-]*:/i.test(value.trim()) &&
+          !/^https:/i.test(value.trim())
+        )
+          throw new ApiError(400, 'Login links require HTTPS.', 'UNSUPPORTED_LOGIN_LINK_PROTOCOL');
+        throw new ApiError(
+          400,
+          field === 'link'
+            ? 'Provide a valid HTTPS login URL without credentials or tokens.'
+            : 'Provide a category name of 2 to 150 characters.',
+          'INVALID_' + type,
+        );
+      }
       const codes: Record<string, string> = {
-        name: 'PASSWORD_CATEGORY',
         categoryId: 'PASSWORD_CATEGORY',
         username: 'USERNAME',
         password: 'PASSWORD',
@@ -60,33 +79,52 @@ const body =
 const query = (schema: z.ZodType) => validate(schema, 'query', 'INVALID_REQUEST');
 const rights = (menu: string, action?: string) =>
   permit({ all: [menu + 'view', ...(action ? [menu + action] : [])] });
-const cat = Router();
-cat.use(secure, auth);
-const id = validate(idParams, 'params', 'INVALID_PASSWORD_CATEGORY');
+const scope: RequestHandler = (req, res, next) => {
+  if (!req.access!.isSuperAdmin || req.method === 'GET' || req.method === 'HEAD')
+    checkProject(req.access!, res.locals.params.projectId);
+  next();
+};
+const cat = Router({ mergeParams: true });
+cat.use(secure, auth, validate(v.project, 'params', 'INVALID_REQUEST'), scope);
+const id = validate(v.item, 'params', 'INVALID_PASSWORD_CATEGORY');
 cat.get(
   '/dropdown',
   permit({ any: [categories + 'view', passwords + 'view'] }),
   query(v.dropdown),
   c.dropdown,
 );
-cat.get('/', rights(categories), query(list), c.categories);
+cat.get('/', rights(categories), query(v.categoryList), c.categories);
 cat.post('/', rights(categories, 'create'), body(v.category), c.changeCategory);
 cat.get('/:id/usage', rights(categories), id, c.categoryInfo(true));
 cat.get('/:id', rights(categories), id, c.categoryInfo());
-cat.patch('/:id', rights(categories, 'edit'), id, body(v.category), c.changeCategory);
+cat.patch(
+  '/:id',
+  rights(categories, 'edit'),
+  id,
+  body(v.categoryEdit),
+  (req, res, next) => {
+    if (
+      res.locals.body.link &&
+      (!res.locals.issuedAt || Math.abs(Date.now() / 1000 - res.locals.issuedAt) > 600)
+    )
+      throw new ApiError(
+        403,
+        'Sign in again before changing a login link.',
+        'REAUTHENTICATION_REQUIRED',
+      );
+    next();
+  },
+  c.changeCategory,
+);
 cat.patch('/:id/status', rights(categories, 'change_status'), id, body(status), c.changeCategory);
 cat.delete('/:id', rights(categories, 'delete'), id, body(z.strictObject({})), c.changeCategory);
 
 const router = Router();
-router.use('/password-categories', cat);
+router.use('/projects/:projectId/password-categories', cat);
 const root = '/projects/:projectId',
   base = root + '/passwords',
   item = base + '/:id';
-const scope: RequestHandler = (req, res, next) => {
-  if (!req.access!.isSuperAdmin || req.method === 'GET' || req.method === 'HEAD')
-    checkProject(req.access!, res.locals.params.projectId);
-  next();
-};
+
 const guard = (action?: string, single = false) => [
   secure,
   auth,

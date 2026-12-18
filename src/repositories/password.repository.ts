@@ -101,15 +101,29 @@ export async function auditPage(projectId: string, q: AuditQuery) {
   );
   return {
     total,
-    data: rows.map(({ id, action, createdBy, createdAt, passwordId, changedFields, counts }) => ({
-      id,
-      action,
-      performedBy: createdBy,
-      performedByUser: createdBy ? (userMap.get(createdBy.toLowerCase()) ?? null) : null,
-      performedAt: createdAt,
-      passwordId,
-      changedFields,
-      counts,
-    })),
+    data: rows.map(
+      ({
+        id,
+        action,
+        createdBy,
+        createdAt,
+        passwordId,
+        changedFields,
+        counts,
+        categoryId,
+        previousHostname,
+        newHostname,
+      }) => ({
+        id,
+        action,
+        ...(categoryId ? { categoryId, previousHostname, newHostname } : {}),
+        performedBy: createdBy,
+        performedByUser: createdBy ? (userMap.get(createdBy.toLowerCase()) ?? null) : null,
+        performedAt: createdAt,
+        passwordId,
+        changedFields,
+        counts,
+      }),
+    ),
   };
 }

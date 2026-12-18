@@ -1,9 +1,83 @@
 import { z } from 'zod';
 import { uuid, listFields } from './common.validator';
-import { normalize } from './project.validator';
+import { normalize, list as projectList } from './project.validator';
 const clean = z.string().refine((s) => !/[\p{Cs}\u0000]/u.test(s));
 const display = clean.transform(normalize).pipe(z.string().min(1).max(150));
-export const category = z.strictObject({ name: display.refine((s) => Array.from(s).length >= 2) });
+
+export function validatePasswordCategoryLink(value: string) {
+  if (/[\p{Cc}\p{Cs}]/u.test(value)) return false;
+  const link = value.trim();
+  if (
+    link.length > 2048 ||
+    !/^https:\/\/[^/?#]+/i.test(link) ||
+    /[\s\\]|%(?![a-f0-9]{2})/i.test(link)
+  )
+    return false;
+  try {
+    const url = new URL(link);
+    if (
+      url.username ||
+      url.password ||
+      link.split(/[/?#]/)[2].includes('@') ||
+      url.hostname.length > 253 ||
+      (!url.hostname.startsWith('[') &&
+        url.hostname
+          .split('.')
+          .some((label) => !/^([a-z0-9]|[a-z0-9][a-z0-9-]{0,61}[a-z0-9])$/i.test(label)))
+    )
+      return false;
+    // Inspect nested redirects and fragments without rewriting the stored URL.
+    let decoded = link;
+    for (let i = 0; i < 4; i++) {
+      const next = decoded.replace(/(?:%[0-9a-f]{2})+/gi, (part) => decodeURIComponent(part));
+      if (next === decoded) break;
+      decoded = next;
+    }
+    if (/[\p{Cc}\p{Cs}]|%[0-9a-f]{2}|eyJ[\w-]+\.[\w-]+\.[\w-]+/iu.test(decoded)) return false;
+    if (
+      /https?:\/\/[^/?#]*@|\bbearer[ +]+\S+|\/(token|password|session|secret)\/[^/?#]+/i.test(
+        decoded,
+      )
+    )
+      return false;
+    for (const part of decoded.split(/[?&#;]/).slice(1)) {
+      const key = part.split('=')[0].replace(/[^a-z0-9]/gi, '');
+      if (
+        /password|passwd|pwd|token|secret|session|credential|username|userpass|apikey|signature|authorization|bearer|^(auth|key|sig|sid|code|otp|pass|jwt|ticket|samlresponse|assertion|accesskey|authcode|authorizationcode|samlrequest|loginhint|accesskeyid|clientsecret)$/i.test(
+          key,
+        )
+      )
+        return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+const categoryName = z
+  .string()
+  .refine((s) => !/[\p{Cc}\p{Cs}]/u.test(s))
+  .transform(normalize)
+  .pipe(
+    z
+      .string()
+      .max(150)
+      .refine((s) => Array.from(s).length >= 2),
+  );
+export const category = z.strictObject({
+  name: categoryName,
+  link: z
+    .string()
+    .refine(validatePasswordCategoryLink)
+    .transform((s) => s.trim()),
+});
+export const categoryEdit = category.partial().refine((o) => Object.keys(o).length > 0);
+export const categoryList = projectList.extend({
+  isInUse: listFields.isActive,
+  requiresLinkSetup: listFields.isActive,
+});
+export type CategoryQuery = z.infer<typeof categoryList>;
+
 export const dropdown = z.strictObject({ search: display.optional() });
 export const project = z.strictObject({ projectId: uuid });
 export const item = project.extend({ id: uuid });
@@ -76,6 +150,12 @@ export const audit = z
     ...paging,
     action: z
       .enum([
+        'CATEGORY_CREATED',
+        'CATEGORY_DELETED',
+        'CATEGORY_RENAMED',
+        'CATEGORY_LINK_CHANGED',
+        'CATEGORY_ACTIVATED',
+        'CATEGORY_DEACTIVATED',
         'PASSWORD_CREATED',
         'PASSWORD_METADATA_UPDATED',
         'PASSWORD_CHANGED',

@@ -33,7 +33,7 @@ export async function login(email: string, password: string) {
     user: profile(await resolveAccess(user)),
   };
 }
-export async function authenticate(token: string) {
+export async function authenticate(token: string, onVerified?: (issuedAt?: number) => void) {
   let claims;
   try {
     claims = verify(token);
@@ -42,6 +42,7 @@ export async function authenticate(token: string) {
   }
   const account = await users.session(claims.sub, claims.version);
   if (!account) throw new ApiError(401, invalidSession);
+  onVerified?.(claims.iat);
   return account;
 }
 export const logout = (user: User) => users.logout(user.id);
@@ -80,10 +81,14 @@ export async function reset(token: string, next: string) {
   const request = await resets.find(hash);
   const error = new ApiError(400, invalidReset);
   if (!request || request.usedAt || request.expiresAt <= new Date()) throw error;
-  const updated = await resets.replace(request.user.id, await hashPassword(next), async (lockedUser, m) => {
-    if (isSuper(lockedUser.role)) deny();
-    const locked = await readReset(m, hash);
-    if (!locked || locked.usedAt || locked.expiresAt <= new Date()) throw error;
-  });
+  const updated = await resets.replace(
+    request.user.id,
+    await hashPassword(next),
+    async (lockedUser, m) => {
+      if (isSuper(lockedUser.role)) deny();
+      const locked = await readReset(m, hash);
+      if (!locked || locked.usedAt || locked.expiresAt <= new Date()) throw error;
+    },
+  );
   if (!updated) throw error;
 }
