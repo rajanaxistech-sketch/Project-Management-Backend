@@ -138,6 +138,7 @@ export async function readAnyWorkbook(input: Buffer, filename = '') {
       if (
         !(e instanceof ApiError) ||
         e.code !== 'INVALID_EXCEL_FILE' ||
+        !input.subarray(0,4).equals(Buffer.from([80,75,3,4])) ||
         (await hasMacroOrEncryption(input))
       ) {
         throw e;

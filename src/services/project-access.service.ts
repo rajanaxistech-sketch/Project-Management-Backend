@@ -20,11 +20,11 @@ export function write<T>(
   a: Access,
   policy: Policy,
   id: string,
-  run: (m: EntityManager) => Promise<T>,
+  run: (m: EntityManager, current: Access) => Promise<T>,
 ) {
   return adminWrite(a.account, policy, async (m, current) => {
     await lockActiveProjects(m, [id]);
     await project(current, id);
-    return run(m);
+    return run(m, current);
   });
 }

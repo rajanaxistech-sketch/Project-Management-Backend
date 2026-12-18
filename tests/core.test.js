@@ -90,39 +90,35 @@ test('Postman covers the approved endpoints and both profiles', () => {
       'GET /projects/:id/content-calendar/excel/export',
     ],
   );
-  expected.push(
-    ...[
-      'GET /projects/:id/action-tracker/settings',
-      'PUT /projects/:id/action-tracker/settings',
-      'POST /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker/{{actionId}}',
-      'PATCH /projects/:id/action-tracker/{{actionId}}',
-      'DELETE /projects/:id/action-tracker/{{actionId}}',
-      'PATCH /projects/:id/action-tracker/{{actionId}}/status',
-      'PATCH /projects/:id/action-tracker/{{actionId}}/assign',
-      'PATCH /projects/:id/action-tracker/{{actionId}}/due-date',
-      'POST /projects/:id/action-tracker/{{actionId}}/updates',
-      'GET /projects/:id/action-tracker/{{actionId}}/updates',
-      'GET /projects/:id/action-tracker/summary',
-      'GET /projects/:id/action-tracker/dropdowns',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker',
-      'GET /projects/:id/action-tracker/excel/template',
-      'POST /projects/:id/action-tracker/excel/preview',
-      'POST /projects/:id/action-tracker/excel/import',
-      'POST /projects/:id/action-tracker/excel/import',
-      'GET /projects/:id/action-tracker/excel/export',
-      'PATCH /projects/:id/action-tracker/bulk/status',
-      'PATCH /projects/:id/action-tracker/bulk/assign',
-      'DELETE /projects/:id/action-tracker/bulk/delete',
-    ],
+  const tracker = paths.filter((p) => p.includes('/action-tracker'));
+  const routes = fs.readFileSync('src/routes/action-tracker.routes.ts', 'utf8');
+  const curl = fs.readFileSync('docs/action-tracker-curl.md', 'utf8');
+  const declared = [...routes.matchAll(/router\.(get|put|post|patch|delete)\(\s*'([^']+)'/g)].map(
+    ([, method, path]) =>
+      method.toUpperCase() +
+      ' /projects/:id/action-tracker' +
+      (path === '/'
+        ? ''
+        : path.replace(':requestId', '{{retaskRequestId}}').replace(':id', '{{actionId}}')),
   );
-  assert.deepEqual(paths.filter((p) => !p.includes('/document-library')).sort(), expected.sort());
+  assert.equal(declared.length, 32);
+  assert.deepEqual([...new Set(tracker)].sort(), declared.sort());
+  for (const item of requests.filter((i) => i.request.url.includes('/action-tracker'))) {
+    const command = item.request.description.split('\n').find((s) => s.startsWith('curl '));
+    assert.ok(command && curl.includes(command));
+    const suffix = item.request.url
+      .split('/action-tracker')[1]
+      .split('?')[0]
+      .replace('{{actionId}}', '$ACTION_ID')
+      .replace('{{retaskRequestId}}', '$REQUEST_ID');
+    assert.ok(
+      command.startsWith('curl --request ' + item.request.method + ' "$TRACKER_URL' + suffix),
+    );
+  }
+  assert.deepEqual(
+    paths.filter((p) => !p.includes('/document-library') && !p.includes('/action-tracker')).sort(),
+    expected.sort(),
+  );
   for (const i of requests) {
     assert.ok(i.request.description && i.response.length);
     for (const r of i.response) {

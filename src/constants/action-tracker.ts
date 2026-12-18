@@ -19,8 +19,9 @@ export enum Flag {
   DUE_SOON = 'DUE_SOON',
   ON_TRACK = 'ON_TRACK',
   COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED',
 }
+export const reviews = ['PENDING', 'APPROVED', 'REJECTED', 'WITHDRAWN'] as const;
+export const visibility = ['INTERNAL', 'CLIENT_VISIBLE'] as const;
 export enum Source {
   MANUAL = 'MANUAL',
   EXCEL = 'EXCEL',

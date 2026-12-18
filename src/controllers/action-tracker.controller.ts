@@ -3,7 +3,7 @@ import { source } from '../database/data-source';
 import { ok } from '../utils/api-response';
 import { ApiError } from '../utils/api-error';
 import { paginate } from '../utils/pagination';
-import { project, write } from '../services/project-access.service';
+import { project as currentProject, write } from '../services/project-access.service';
 import * as repo from '../repositories/action-tracker.repository';
 import * as service from '../services/action-tracker.service';
 import * as excel from '../services/action-tracker-excel.service';
@@ -11,19 +11,66 @@ import { parse } from '../utils/action-tracker-excel';
 import { Query } from '../validators/action-tracker.validator';
 export const guard: RequestHandler = async (req, res, next) => {
   res.locals.duplicateCode = 'ACTION_REFERENCE_ALREADY_EXISTS';
-  res.locals.project = await project(req.access!, res.locals.params.projectId);
+  res.locals.project = await currentProject(req.access!, res.locals.params.projectId);
+  repo.context(res.locals.project, req.access!);
   next();
 };
 export const read =
   (
     kind:
-      'list' | 'details' | 'settings' | 'history' | 'summary' | 'dropdowns' | 'template' | 'export',
+      | 'timeline'
+      | 'requests'
+      | 'request'
+      | 'assignees'
+      | 'list'
+      | 'details'
+      | 'settings'
+      | 'history'
+      | 'summary'
+      | 'dropdowns'
+      | 'template'
+      | 'export',
   ): RequestHandler =>
   async (req, res) => {
-    const c = repo.context(res.locals.project, req.access!.account.id),
+    const c = repo.context(res.locals.project, req.access!),
       q: Query = res.locals.query,
       id: string = res.locals.params.id;
     switch (kind) {
+      case 'assignees':
+        return ok(
+          res,
+          'Eligible employees.',
+          (await repo.owners(source.manager, c.project.id, q.search)).map(({ id, name, role }) => ({
+            id,
+            name,
+            role: role.name,
+          })),
+        );
+      case 'request':
+        return ok(
+          res,
+          'Re-task details.',
+          (
+            await repo.requests(
+              source.manager,
+              c,
+              { page: 1, limit: 1 },
+              res.locals.params.requestId,
+            )
+          ).rows[0],
+        );
+      case 'timeline':
+      case 'requests': {
+        if (id && kind === 'requests') await repo.details(source.manager, c, id);
+        const { rows, total } =
+          kind === 'timeline'
+            ? await repo.timeline(c, id, q)
+            : await repo.requests(source.manager, c, {
+                ...res.locals.query,
+                ...(id ? { actionId: id } : {}),
+              });
+        return ok(res, 'History.', rows, 200, paginate(q.page, q.limit, total));
+      }
       case 'settings':
         return ok(res, 'Tracker settings.', await repo.settings(source.manager, c.project));
       case 'details':
@@ -48,7 +95,7 @@ export const read =
       case 'export': {
         const filename =
           kind === 'template'
-            ? 'action-tracker-template.xlsx'
+            ? 'action-tracker-v5-template.xlsx'
             : c.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-action-tracker.xlsx';
         const data = await excel.download(c, kind === 'export' ? q : undefined);
         res.attachment(filename).send(data);
@@ -56,18 +103,32 @@ export const read =
     }
   };
 export const change =
-  (kind: 'settings' | 'create' | 'edit' | 'delete' | 'update', bulk = false): RequestHandler =>
+  (kind: 'settings' | 'create' | service.Operation, bulk = false): RequestHandler =>
   async (req, res) => {
     const { params, project, policy, body } = res.locals,
       a = req.access!;
-    const data = await write<unknown>(a, policy, project.id, async (m) => {
-      const c = repo.context(project, a.account.id);
+    const data = await write<unknown>(a, policy, project.id, async (m, current) => {
+      const c = repo.context(await currentProject(current, project.id), current);
       if (kind === 'settings') return service.configure(m, c, body);
       if (kind === 'create') return service.create(m, c, body);
-      const { ids, ...patch } = body ?? {};
-      return service.mutate(m, c, bulk ? ids : [params.id], kind === 'delete' ? null : patch, bulk);
+      if (!bulk) return service.mutate(m, c, params.requestId ?? params.id, kind, body ?? {});
+      if (kind === 'assign') {
+        for (const { actionId, ...patch } of body.assignments)
+          await service.mutate(m, c, actionId, kind, patch, true);
+        return { updatedCount: body.assignments.length };
+      }
+      for (const id of body.ids)
+        await service.mutate(m, c, id, kind, { status: body.status }, true);
+      return kind === 'delete'
+        ? { deletedCount: body.ids.length }
+        : { updatedCount: body.ids.length };
     });
-    ok(res, 'Action Tracker saved.', data, kind === 'create' || kind === 'update' ? 201 : 200);
+    ok(
+      res,
+      'Action Tracker saved.',
+      data,
+      kind === 'create' || kind === 'update' || kind === 'request' ? 201 : 200,
+    );
   };
 export const receive =
   (commit: boolean): RequestHandler =>
@@ -76,7 +137,7 @@ export const receive =
     const parsed = await parse(req.file.buffer, req.file.originalname);
     const { project, body, policy } = res.locals,
       a = req.access!;
-    const context = () => repo.context(project, a.account.id);
+    const context = () => repo.context(project, a);
     if (!commit)
       return ok(
         res,
@@ -84,8 +145,13 @@ export const receive =
         await excel.processRows(source.manager, context(), parsed),
       );
     res.locals.importingExcel = true;
-    const result = await write(a, policy, project.id, (m) =>
-      excel.processRows(m, context(), parsed, body.importMode),
+    const result = await write(a, policy, project.id, async (m, current) =>
+      excel.processRows(
+        m,
+        repo.context(await currentProject(current, project.id), current),
+        parsed,
+        body.importMode,
+      ),
     );
     ok(res, 'Action Tracker imported successfully.', result);
   };

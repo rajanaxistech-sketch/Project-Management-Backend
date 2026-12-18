@@ -426,105 +426,79 @@ Uploads are memory-only. Limits are 5 MiB compressed, 24 MiB expanded, 256 archi
 
 Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`. The calendar unit and Excel suites generate workbooks in memory. The live lifecycle test uses the dedicated fresh SQL Server profile from section 7 with `PMS_TEST_DIR` set. It exercises all routes, live grants, project dependencies, concurrency and rollback using a temporary check constraint. The integration suite skips when the test profile is absent. Never point it at a shared database.
 
-## 12. Action Tracker
+## 12. Action Tracker V5
 
-Use **Project Management ? Action Tracker** for project follow-ups. The Person is the supplier, customer or other contact being followed up with. The action owner is the internal user responsible for that follow-up. The tracker owner coordinates the whole tracker. None of these fields grants access.
+Action Tracker now handles assignment and follow-up in one project workspace. The existing tracker menu and UUIDs remain in use. The permission seeder deactivates `project.tasks` and its permissions while preserving historical mappings and records. It adds no operational actions. Project Master already checks all tracker rows, including recoverable deletions, alongside passwords, calendar records, documents and user mappings. Renaming a project preserves its UUID and all actions.
 
-### Setup and access
+### Access and workflow
 
-Use the existing Node version and environment profiles described above. Run the following from the backend root, with the intended database selected and backed up.
+All routes require authentication, an active project and `project.action_tracker.view`. Additional grants below use that same prefix. Project membership, role and grants are checked again inside the write transaction.
 
-```sh
-npm install
-npm run database
-npm run seeders
-npm run dev
-```
+| Perspective | Visible rows | Operations |
+| --- | --- | --- |
+| Super Admin | All actions in the selected project | Create internal work, edit, assign, estimate, review, cancel, reopen, delete, manage settings, Excel and bulk operations |
+| Client | Own client submissions | Create with `create`, edit with `edit` and delete with `delete` before first assignment. Use `edit` to submit or withdraw requests after assignment |
+| Internal employee | Current assignments | Add notes with `edit`, change working status with `change_status`, view estimates and history |
 
-The schema command uses the guarded local SQL Server synchronizer or reviewed migrations. Migration **1797811200000-ActionTracker** exists for SQL Server and PostgreSQL. Startup never seeds records. The catalog already contains `project.action_tracker`. The permission seeder reconciles the menu, five action keys and Super Admin grants idempotently. It preserves other roles and creates no examples. Give ordinary roles **view** plus the required actions, and assign users to the active project. Super Admin has access to all active projects. An eligible owner has an active account and role and either project membership or system Super Admin access. Inactive owners remain on historical actions and can be replaced. Changes use the existing access transaction, recheck permissions and lock the active project.
+Super Admin uses the protected system role. The seeded client role is identified by its stable seed key. Developer, Graphic Designer, Project Manager and MEMBER are internal roles. For a new internal role explicitly grant `project.action_tracker.work` plus the needed menu permissions and project membership. Roles without a recognized classification fail closed. Work alone grants no menu or project access. The seeded client remains a client even with extra permissions. Never grant work to external roles.
 
-### Routes
+Manual creation requires only `action`. Optional inputs are priority, dueDate, whyItMatters and driveLink (HTTP or HTTPS). The server sets project, creator, origin, business date, source, NOT_STARTED and a project-unique reference. The project lock serializes allocation, including imports, and deleted references remain reserved. Clients cannot supply assignment or operational fields. Admins may include a complete assignment when creating internal work.
 
-Both `/api/projects/:projectId/action-tracker` and `/api/v1/projects/:projectId/action-tracker` accept a Bearer token. IDs are UUIDs. Paths below are relative to this base. All operations require view. The final column lists any additional grant.
+Assign one active internal project member using their UUID, priority (CRITICAL, HIGH, MEDIUM or LOW), a due date on or after the raised date and positive estimatedHours with up to two decimal places. Estimates are visible planned effort. Reassignment preserves the first assignment and removes the previous employee's access. Deactivation preserves historical references. Project revocation blocks subsequent access.
 
-| Method | Path | Purpose or input | Extra grant |
-|---|---|---|---|
-| GET | /settings | Saved tracker or suggested name and null owner | ? |
-| PUT | /settings | trackerName (2?255 characters), trackerOwnerId | edit |
-| POST | / | Create action and optional initial notes (201) | create |
-| GET | / | Filtered actions with pagination, latest update and calculated flags | ? |
-| GET | /:id | Details, project, owner, update count and audit metadata | ? |
-| PATCH | /:id | action, businessUnit, person, priority, whyItMatters, dateRaised | edit |
-| DELETE | /:id | Soft-delete the action | delete |
-| PATCH | /:id/status | status and optional notes | change_status |
-| PATCH | /:id/assign | ownerId | edit |
-| PATCH | /:id/due-date | dueDate and optional notes | edit |
-| POST | /:id/updates | Append notes, refresh action metadata and return action (201) | edit |
-| GET | /:id/updates | Newest first, with author, timestamp, page and limit | ? |
-| GET | /summary | Filtered aggregate counts | ? |
-| GET | /dropdowns | Priority, status, flag, eligible owners, persons and business units | ? |
-| GET | /excel/template | Blank XLSX with tracker metadata and dropdowns | ? |
-| POST | /excel/preview | Validate multipart file without writes | create |
-| POST | /excel/import | Revalidate multipart file and apply importMode | create |
-| GET | /excel/export | Download all filtered actions up to 1,000 | ? |
-| PATCH | /bulk/status | ids, status | change_status |
-| PATCH | /bulk/assign | ids, ownerId | edit |
-| DELETE | /bulk/delete | ids | delete |
+Clients receive RETASK_APPROVAL_REQUIRED for direct edits and ASSIGNED_ACTION_DELETE_RESTRICTED for deletion after first assignment. Submit a reason and changed requirement fields. One pending request stores the original values, proposal and action version. Work and progress notes can continue. Approval applies the changes to the same action and can revise assignment, priority, date and estimate. Changed requirements or assignment cause HTTP 409 RETASK_REVIEW_CONFLICT. Withdraw or reject and resubmit for a refreshed review. Rejection requires reviewRemarks. Withdrawal is requester-only. Cancellation or deletion rejects outstanding proposals. History remains available on retained actions.
 
-Bulk requests accept 1?100 IDs, deduplicate them and verify every record before writing. A missing, deleted or foreign action fails the entire transaction. Status updates count actual transitions. Assignment and deletion count affected actions.
+Working states include IN_PROGRESS, WAITING_ON_THEM, WAITING_ON_US, ON_HOLD and COMPLETED. Completion records completedAt. Reopening requires a reason and valid assignment. Approving changes to completed work requires explicit reopen=true and uses the review remarks or request reason. CANCELLED is terminal. Notes append newest first and default to INTERNAL. Only explicitly CLIENT_VISIBLE notes participate in client lists, details, search, counts and history.
 
-### Storage and business rules
+### API and client migration
 
-- `action_tracker_settings` has a unique project foreign key and a user foreign key for the tracker owner. GET suggests ?{project name} Action Tracker? without writing. Actions can be created before configuration. Only PUT changes settings.
-- `action_tracker_items` belongs to one project and references users for ownership and audit metadata. A unique project/reference index includes deleted rows. References are trimmed, uppercased and immutable (maximum 50 characters). Under the transaction's project lock, automatic numbering starts after the historical row count and skips existing and incoming custom references. Gaps are possible. Two projects may both use ACT-0001.
-- `action_tracker_updates` references an action and author. Notes append transactionally, including during creation, status or due date changes and Excel import. A latest-note lookup orders by creation time and ID. Deletion stores the actor and time while retaining updates. No separate general audit log exists. Project Master includes all historical actions in `dependencies.actionTracker`, blocking deletion and deactivation even after soft deletion. Settings alone are excluded. Renames preserve links.
-- POST requires action (1?5,000), person (1?255), ownerId, dueDate and priority. Optional fields are referenceNo, businessUnit (255), whyItMatters (3,000), status, dateRaised and notes (1?5,000). Blank business units display the current project name. The route determines the project. System fields and unknown fields are rejected. Manual creation defaults to MANUAL, NOT_STARTED and today's business date. Use ISO YYYY-MM-DD dates. Historical dates are allowed, dateRaised cannot be future, and dueDate must be at least dateRaised.
-- Priority order is CRITICAL, HIGH, MEDIUM, LOW. Open statuses are NOT_STARTED, IN_PROGRESS, WAITING_ON_THEM, WAITING_ON_US and ON_HOLD. COMPLETED sets completedAt for manual transitions. Reopening clears it. CANCELLED also clears it. Neither closed status is overdue.
-- The project model has no timezone. Set the process environment variable `BUSINESS_TIMEZONE` to an IANA zone or use the calendar default Europe/London. Each request compares calendar days. Closed actions take their status as flag. Open actions before today are OVERDUE, today DUE_TODAY, the next three days DUE_SOON and later dates ON_TRACK. daysRemaining is signed. overdueDays is positive only for overdue actions. Flags are computed on read, including SQL filtering and aggregation before pagination.
+Use Bearer authentication at `/api/v1/projects/:projectId/action-tracker` or `/api/projects/:projectId/action-tracker`. All IDs are UUIDs. Replace old Person, ownerId and Project / BU inputs. Read createdBy and assignedTo as display objects. assignedTo, estimatedHours, priority, dueDate and flag may be null. Use server permissions for controls. The settings endpoints remain admin-only. The old multi-format tracker upload and bulk owner payload are superseded by XLSX and per-item assignments.
 
-### Queries and summaries
+| Area | Relative routes |
+| --- | --- |
+| Actions | POST /, GET /, GET /:id, PATCH /:id, DELETE /:id |
+| Work | PATCH /:id/assign, /:id/status, /:id/estimation, /:id/due-date, /:id/reopen |
+| Requests | POST and GET /:id/retask-requests, GET /retask-requests, GET /retask-requests/:requestId |
+| Decisions | PATCH /retask-requests/:requestId/approve, /reject or /withdraw under the same request |
+| Progress | POST and GET /:id/updates, GET /:id/history |
+| Dashboard | GET /summary, /dropdowns, /assignees |
+| Excel | GET /excel/template, POST /excel/preview, POST /excel/import, GET /excel/export |
+| Bulk | PATCH /bulk/assign, PATCH /bulk/status, DELETE /bulk/delete. Up to 100 distinct actions in one transaction |
+| Existing configuration | GET and PUT /settings |
 
-Default order is open first by ascending due date, higher priority on ties, then closed actions, with ID as a stable tie-breaker. Use page (default 1), limit (default 10, maximum 100), sortOrder (ASC or DESC), and sortBy (referenceNo, action, person, owner, businessUnit, dueDate, dateRaised, priority, status, createdAt or updatedAt).
+See [all cURL examples](docs/action-tracker-curl.md). Import [Postman](postman/collection.json) and the local or stage environment. Use Project Management / Action Tracker V5. Login populates accessToken. Copy each role's login token into clientToken, employeeToken or superAdminToken. Set projectId, employeeId, secondEmployeeId and the export date range. Create and submit requests capture actionId and retaskRequestId. Select a local file for multipart requests. Use Send and Download for Excel.
 
-Search matches reference, action, business unit, person, owner display name, justification and latest notes. Combine `search`, `person`, `ownerId`, `priority`, `status`, `flag`, `businessUnit`, `assignedToMe=true`, `source=MANUAL` or `EXCEL`, inclusive `dueFrom`, `dueTo`, `raisedFrom` and `raisedTo`. For example, use `?status=WAITING_ON_THEM&flag=OVERDUE`. Summary and export use the same filters without pagination. Summary returns totalActions, openActions, completed, cancelled, overdue, dueToday, dueSoon, waitingOnThem, waitingOnUs, assignedToMe and counts by priority.
+The list defaults to newest first and 10 results per page (maximum 100). Filter by search, priority, status, flag, assignedTo, createdBy, assignedToMe, createdByMe, isAssigned, hasPendingRetask, dueFrom/To, raisedFrom/To and source. Use sortBy and sortOrder. Summary aggregates the same visible filtered rows in SQL. It counts assignments and states and sums decimal hours across all, completed and open work. Open excludes cancelled and completed. Employees cannot query pending approvals. Flags use BUSINESS_TIMEZONE or the calendar default. Completed takes precedence. Cancelled or undated open items have no flag. Past, today, next three calendar days and later map to OVERDUE, DUE_TODAY, DUE_SOON and ON_TRACK.
 
-### Excel workflow
+### Excel
 
-Download the template. Rows 1?5 show the title, tracker details and instructions. Enter actions from row 7. The first visible sheet with matching headers within rows 1?20 is used. First-row headers and reordered columns work. Case, repeated whitespace, line breaks and slash spacing are normalized. Duplicate headers fail.
+Download the 14-column template and fill rows from 7. Use a unique employee name, email or UUID. The workspace controls Project. Created By and Flag are server-managed. Blank references use duplicate detection on normalized action, assignee, raised and due dates. Supply ISO dates, DD/MM/YYYY, Excel dates or dates like 20 Nov 2026. Blank Date Raised uses today. Notes become an initial internal update. Old Owner maps to Assigned To. Legacy Person is retained as context. For assigned legacy rows add an Estimated Hours column before import. Conflicting projects, missing estimates, ambiguous users, duplicate references and formulas in business fields produce row errors.
 
-| Column | Destination and rules |
-|---|---|
-| Flag | Ignored on input, recalculated on export |
-| Ref | referenceNo, generated at import when omitted |
-| Action | Required action |
-| Project / BU | Descriptive businessUnit only |
-| Person | Required contact text |
-| Owner | Required ownerId resolved by exact normalized email, display name or full name. Use email for ambiguous names |
-| Due Date | Required dueDate |
-| Priority | Required priority label or code |
-| Status | Status label or code, defaults to Not Started |
-| Why it matters | whyItMatters |
-| Date Raised | Required dateRaised |
-| Notes / Update | First follow-up on import, latest on export |
+Preview writes nothing. Import revalidates the file under lock. ALL_OR_NOTHING is the default. VALID_ONLY explicitly skips invalid and duplicate rows. XLSX only, up to 5 MiB and 1,000 rows. Macros and oversized expanded archives are rejected. Filter exports to 1,000 rows or fewer. ExcelJS writes user text as literal cells.
 
-1. Submit one multipart `file` (.xlsx only, up to 5 MiB). The in-memory parser bounds expanded content to 24 MiB, 10 sheets, 1,020 worksheet rows, 64 columns, 40,000 cells and 1,000 actionable rows. It rejects encrypted, macro-enabled and corrupt files. Business formulas produce row errors. Flag formulas are ignored. It never fetches linked resources or saves uploads.
-2. Date cells, numeric serials (1900/1904), 20 Nov 2026, DD/MM/YYYY and YYYY-MM-DD work. Text labels such as ?Waiting on them? are normalized. Blank rows and rows with both Ref EXAMPLE and Notes DELETE THIS ROW are skipped. The preview reports real row numbers, VALID, INVALID or DUPLICATE, counts, errors, duplicate matches and warnings. Completed imports keep completedAt null. Tracker name mismatches warn without changing settings.
-3. Re-upload the file for import. Default `ALL_OR_NOTHING` rejects any errors or duplicates. Explicit `VALID_ONLY` skips them. Zero valid actions returns 422. References are checked against the file and project history. Blank references use an indexed hash of normalized action, person, owner, date raised and due date scoped to the project. Manual creation allows similar descriptions. Import rechecks ownership and duplicates under lock, inserts EXCEL actions and notes in batches and rolls back failures.
-4. Export uses the same layout, literal string cells, calculated flags, dates, owner names or disambiguating emails, dropdown labels and latest notes. Narrow filters if more than 1,000 actions match. Reimport never overwrites history.
+### Upgrade and verification
 
-### Postman, tests and build
+Use Node 22.13+ and the environment setup above. Back up the database, pause writers and rehearse on an isolated copy. Keep the selected profile and migration history consistent. Run `npm install`, `npm run typecheck`, `npm run lint` and `npm run build`. Run `npm run database` once per target, then separately `npm run seeders`. Start with `npm start` or use `npm run dev` locally. No new environment secrets are required. Stage uses PostgreSQL migrations. Local SQL Server supports migrations or guarded loopback synchronization for databases already using LOCAL_DB_SYNCHRONIZE=true. Never enable synchronization on a migration-managed database.
 
-Import `postman/collection.json` and the appropriate local or stage environment. Log in to populate accessToken. In **Project Management ? Action Tracker** set projectId, use Dropdown Values to choose ownerId, and set fromDate and toDate. Create Action captures actionId. Choose the workbook manually in each multipart request. Use Send and Download for XLSX responses. Run deletion requests last against disposable data.
+Migration 1797984000000 preserves project, reference, creator, dates, person, business unit and the existing indexed owner_id as assignee. It marks historical assignment evidence without inventing timestamps or hours. Verify client origin inferred from the creator's current seeded role against historical records before reopening access. Review requiresEstimation items and correct ineligible legacy owners. Existing action_tracker_updates become internal. New action_retask_requests and action_activity rows reference action_tracker_items. Requests have a filtered unique pending index. The version tracks reviewed edits independently of progress. To roll back, retain a copy of V5 changes and restore the verified pre-upgrade backup with the matching application version. There is no destructive down migration.
 
-```sh
-npm run typecheck
-npm run lint
-npm run build
-npm test
-npm start
-```
+Run `npm test` for unit, workbook, documentation and isolated PGlite migration and Express tests. The SQL Server lifecycle additionally needs a fresh migrated and seeded loopback test profile in PMS_TEST_DIR and a current build. Never point these tests at operational data.
 
-Unit and workbook tests in `tests/action-tracker*.test.js` generate data in memory. For the live HTTP lifecycle in `tests/action-tracker-api.js`, follow section 7 and set PMS_TEST_DIR to a fresh isolated, migrated, seeded loopback SQL Server test profile before running npm test. This suite tests all routes, permission revocation, mixed-project rejection, reference and import concurrency, injected rollback failures, history, Excel round trips and project usage. It skips without that profile. Build before running integration tests because the HTTP harness loads dist.
+### V5 change inventory
+
+The existing tracker already had reference allocation, project locks, permissions, settings, progress rows, date helpers, a workbook reader and Project Master dependency checks. The upgrade extends those paths. The existing credential audit is specific to passwords, so tracker activity uses a separate narrow event table.
+
+| Files | Change |
+| --- | --- |
+| New `src/database/tracker-upgrade.ts`, `src/database/migrations/1797984000000-TrackerV5.ts` and `src/database/migrations/mssql/1797984000000-TrackerV5.ts` | Shared, forward-only migration and two database registrations |
+| New `tests/action-tracker-db.test.js` and `docs/action-tracker-curl.md` | Isolated populated migration test and complete command examples |
+| `src/database/database.ts`, `src/database/seeders/permission.seeder.ts`, `src/constants/permissions.ts` | Safe local upgrade and menu changes |
+| `src/entities/action-tracker.entity.ts`, `src/constants/action-tracker.ts`, `src/utils/action-tracker-flag.ts` | Item, update, request and event entities, states and calendar flags |
+| `src/routes/action-tracker.routes.ts`, `src/controllers/action-tracker.controller.ts`, `src/validators/action-tracker.validator.ts` | Routes, strict payloads and response handling |
+| `src/services/project-access.service.ts`, `src/repositories/action-tracker.repository.ts`, `src/services/action-tracker.service.ts` | Current transactional access, visibility, workflow and statistics |
+| `src/services/action-tracker-excel.service.ts`, `src/utils/action-tracker-excel.ts`, `src/utils/content-calendar-archive.ts` | V5 import and export, legacy mapping and rejection of corrupt non-ZIP input before XLSX fallback |
+| `postman/collection.json`, `postman/local.environment.json`, `postman/stage.environment.json`, `README.md` | Request examples, variables and operating instructions |
+| `tests/access.test.js`, `tests/api.test.js`, `tests/core.test.js`, `tests/action-tracker-api.js`, `tests/action-tracker.test.js`, `tests/action-tracker-excel.test.js` | Roles, SQL Server lifecycle, API coverage, validation and workbook tests |
 
 ## 13. Document Library
 

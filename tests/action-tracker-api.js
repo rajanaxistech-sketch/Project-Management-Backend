@@ -1,335 +1,322 @@
-const assert = require('node:assert/strict');
+﻿const assert = require('node:assert/strict');
 const { Workbook } = require('exceljs');
-module.exports = async function trackerApi({
-  api,
-  base,
-  admin,
-  me,
-  source,
-  token,
-  role,
-  path,
-  user,
-  createdId,
-}) {
+module.exports = async function trackerApi({ source, base, admin, password }) {
+  const m = source.manager;
+  async function http(method, url, token, body, status = 200, binary = false) {
+    const form = body instanceof FormData;
+    const r = await fetch(base + url, {
+      method,
+      headers: {
+        Authorization: 'Bearer ' + token,
+        ...(form ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: form ? body : JSON.stringify(body),
+    });
+    if (binary && r.ok) return Buffer.from(await r.arrayBuffer());
+    const json = await r.json();
+    assert.equal(r.status, status, method + ' ' + url + ' ' + JSON.stringify(json).slice(0, 500));
+    return r.ok ? json.data : json;
+  }
   const project = async () =>
-    (await api('POST', 'projects', 201, admin, { name: 'Tracker ' + crypto.randomUUID() })).data;
-  const p = await project(),
+    (await http('POST', 'projects', admin, { name: 'Tracker ' + crypto.randomUUID() }, 201)).id;
+  const pid = await project(),
     other = await project(),
-    empty = await project();
-  const route = (id) => 'projects/' + id + '/action-tracker',
-    url = route(p.id);
-  const call = async (method, s, body, status = 200, t = admin) =>
-    (await api(method, url + s, status, t, body)).data;
-  const get = (s = '', status = 200, t = admin) => call('GET', s, undefined, status, t);
-  const patch = (s, b, status) => call('PATCH', s, b, status);
-  const config = { trackerName: 'Follow ups', trackerOwnerId: me.id };
-  const items = source.getRepository('ActionTrackerItem');
-  await get('', 401, null);
-  await get('', 403, token);
-  await api('PUT', role + '/permissions', 200, admin, {
-    permissionKeys: ['project.action_tracker.view'],
-  });
-  await api('PUT', path + '/projects', 200, admin, { projectIds: [p.id] });
-  await get('', 200, token);
-  await call('POST', '', {}, 403, token);
-  assert.deepEqual(await get(), []);
-  assert.deepEqual(await get('/settings'), {
-    projectId: p.id,
-    trackerName: p.name + ' Action Tracker',
-    trackerOwner: null,
-  });
-  assert.equal(await source.getRepository('ActionTrackerSetting').countBy({ projectId: p.id }), 0);
-  await api('PUT', route(empty.id) + '/settings', 200, admin, config);
-  await api('DELETE', 'projects/' + empty.id, 200, admin);
-  for (const id of [crypto.randomUUID(), createdId])
-    await call('PUT', '/settings', { ...config, trackerOwnerId: id }, 400);
-  await api('PUT', route(other.id) + '/settings', 400, admin, {
-    ...config,
-    trackerOwnerId: user.id,
-  });
-  await call('PUT', '/settings', config);
-  const updated = await call('PUT', '/settings', {
-    trackerName: 'Revised',
-    trackerOwnerId: user.id,
-  });
-  assert.equal(updated.trackerOwner.id, user.id);
-  assert.equal(updated.trackerName, 'Revised');
-  await call('PUT', '/settings', config);
-  assert.equal(await source.getRepository('ActionTrackerSetting').countBy({ projectId: p.id }), 1);
-  const input = {
-    action: 'Obtain quotation',
-    person: 'Supplier',
-    ownerId: me.id,
+    path = 'projects/' + pid + '/action-tracker';
+  const grant = async (role) => {
+    for (const action of ['view', 'edit', 'create', 'delete', 'change_status', 'work']) {
+      const permission = await m.findOneByOrFail('Permission', {
+        key: 'project.action_tracker.' + action,
+      });
+      const row = { roleId: role.id, permissionId: permission.id };
+      if (!(await m.existsBy('RolePermission', row))) await m.insert('RolePermission', row);
+    }
+  };
+  async function member(seedKey, name) {
+    const role = seedKey
+      ? await m.findOneByOrFail('Role', { seedKey })
+      : await m.save('Role', { name: 'Custom ' + crypto.randomUUID() });
+    await grant(role);
+    const email = crypto.randomUUID() + '@example.com';
+    const u = await m.save('User', {
+      role,
+      name,
+      firstName: name,
+      email,
+      password: await require('bcrypt').hash(password, 4),
+    });
+    await m.insert('UserProject', { projectId: pid, userId: u.id });
+    return { id: u.id, token: (await http('POST', 'auth/login', '', { email, password })).token };
+  }
+  const client = await member('client', 'Client A'),
+    second = await member('client', 'Client B'),
+    dev = await member('developer', 'Dev'),
+    alt = await member(null, 'Other');
+  const C = client.token,
+    E = dev.token,
+    A = admin;
+  const get = (s = '', t = A, n = 200) => http('GET', path + s, t, undefined, n);
+  const patch = (s, b, t = A, n = 200) => http('PATCH', path + s, t, b, n);
+  const post = (s, b, t = C, n = 201) => http('POST', path + s, t, b, n);
+  const del = (s, t = A, n = 200, b) => http('DELETE', path + s, t, b, n);
+  await get('', null, 401);
+  await http('GET', 'projects/' + other + '/action-tracker', C, undefined, 403);
+  await get('/dropdowns', C);
+  await get('/settings');
+  await http('PUT', path + '/settings', A, { trackerName: 'Tracker', trackerOwnerId: dev.id });
+  await get('/settings', C, 403);
+  assert.equal((await get('/assignees')).length, 2);
+  assert.equal((await get('/assignees?search=Dev'))[0].id, dev.id);
+  const input = { action: 'Landing' };
+  const assignment = {
+    assignedTo: dev.id,
     priority: 'HIGH',
-    dueDate: '2020-12-05',
-    dateRaised: '2020-11-12',
-    notes: 'First update',
+    estimatedHours: 1.25,
+    dueDate: '2099-05-10',
   };
-  const post = (delta = {}, status = 201) => call('POST', '', { ...input, ...delta }, status);
+  const a = await post('', input),
+    id = '/' + a.id;
+  assert.equal(a.createdBy.id, client.id);
+  assert.equal(a.status, 'NOT_STARTED');
+  assert.equal(a.assignedTo, null);
+  assert.equal(a.flag, null);
+  assert.equal(a.referenceNo, 'ACT-0001');
+  assert.ok(a.dateRaised);
+  assert.equal(a.estimatedHours, null);
+  for (const key of ['assignedTo', 'estimatedHours'])
+    await post('', { ...input, [key]: assignment[key] }, C, 403);
   for (const delta of [
+    { projectId: other },
+    { ownerId: dev.id },
+    { status: 'COMPLETED' },
+    { driveLink: 'ftp://test' },
     { action: ' ' },
-    { person: '' },
-    { ownerId: undefined },
-    { ownerId: createdId },
-    { ownerId: crypto.randomUUID() },
-    { dateRaised: '2999-01-01' },
-    { dueDate: '2020-02-30' },
-    { dueDate: '2020-11-11' },
-    { priority: 'bad' },
-    { status: 'bad' },
-    { flag: 'OVERDUE' },
   ])
-    await post(delta, 400);
-  const one = await post(),
-    id = '/' + one.id;
-  assert.equal(one.referenceNo, 'ACT-0001');
-  assert.equal(one.status, 'NOT_STARTED');
-  assert.equal(one.source, 'MANUAL');
-  assert.equal(one.createdBy, me.id);
-  assert.equal(one.latestUpdate, input.notes);
-  assert.equal(one.dueDate, input.dueDate);
-  assert.equal(one.dateRaised, input.dateRaised);
-  assert.equal(one.flag, 'OVERDUE');
-  const two = await post({
-    referenceNo: ' act-0003 ',
-    action: 'Second',
-    status: 'WAITING_ON_THEM',
-    priority: 'CRITICAL',
-  });
-  assert.equal(two.referenceNo, 'ACT-0003');
-  for (const referenceNo of ['ACT-0003', 'act-0003']) await post({ referenceNo }, 409);
-  const foreign = (
-    await api('POST', route(other.id), 201, admin, { ...input, referenceNo: two.referenceNo })
-  ).data;
-  await api('POST', route(other.id), 400, admin, { ...input, ownerId: user.id });
-  for (const suffix of ['', '/updates']) await get('/' + foreign.id + suffix, 404);
-  const many = await Promise.all(
-    [1, 2, 3].map((i) =>
-      post({ action: 'Concurrent ' + i, dueDate: '2099-02-09', priority: 'LOW' }),
-    ),
-  );
-  assert.equal(new Set(many.map((x) => x.referenceNo)).size, 3);
-  assert.ok(!many.some((x) => x.referenceNo === two.referenceNo));
-  assert.equal((await get('?page=2&limit=2')).length, 2);
-  for (const [filter, count] of Object.entries({
-    'search=ACT-0001': 1,
-    'search=quotation': 1,
-    'person=Supplier': 5,
-    ['ownerId=' + me.id]: 5,
-    'priority=HIGH': 1,
-    'status=NOT_STARTED': 4,
-    'flag=OVERDUE': 2,
-    'dueFrom=2020-01-01&dueTo=2020-12-31': 2,
-    'raisedFrom=2020-11-12&raisedTo=2020-11-12': 5,
-    'assignedToMe=true': 5,
-    'status=WAITING_ON_THEM': 1,
-    'search=first%20update': 5,
-    'source=EXCEL': 0,
-  }))
-    assert.equal((await get('?' + filter)).length, count, filter);
-  assert.equal((await get('?sortBy=priority&sortOrder=DESC'))[0].id, two.id);
-  assert.equal((await get())[0].id, two.id);
-  const summary = await get('/summary?person=Supplier');
-  assert.equal(summary.overdue, 2);
-  assert.equal(summary.waitingOnThem, 1);
-  assert.equal(summary.priorities.low, 3);
-  const options = await get('/dropdowns');
-  assert.equal(options.statuses.length, 7);
-  assert.equal(options.flags.length, 6);
-  assert.equal(options.owners.length, 2);
-  for (const key of [
-    'projectId',
-    'referenceNo',
-    'source',
-    'createdAt',
-    'flag',
-    'status',
-    'ownerId',
-    'dueDate',
-  ])
-    await patch(id, { [key]: one[key] }, 400);
-  const changes = {
-    action: 'Updated',
-    person: 'Customer',
-    priority: 'MEDIUM',
-    businessUnit: 'Unit',
-    whyItMatters: 'Budget',
-  };
-  const edited = await patch(id, changes);
-  for (const k in changes) assert.equal(edited[k], changes[k]);
-  await patch(id + '/due-date', { dueDate: '2019-01-01' }, 400);
+    await post('', { ...input, ...delta }, C, 400);
+  await get(id, second.token, 404);
+  await del(id, second.token, 404);
+  await patch(id, input, second.token, 404);
+  const tmp = await post('', { ...input, priority: 'LOW', dueDate: assignment.dueDate });
+  await del('/' + tmp.id, C);
+  await get('/' + tmp.id, C, 404);
+  await patch(id, { action: 'Updated', driveLink: 'https://drive.google.com/' }, C);
+  const proposal = { requestReason: 'More fields', proposedChanges: { action: 'Revised' } };
+  const submit = (n = 201, b = proposal) => post(id + '/retask-requests', b, C, n);
+  await submit(409);
+  await patch(id + '/status', { status: 'COMPLETED' }, A, 409);
+  for (const key of Object.keys(assignment))
+    await patch(id + '/assign', { ...assignment, [key]: undefined }, A, 400);
+  for (const assignedTo of [client.id, crypto.randomUUID()])
+    await patch(id + '/assign', { ...assignment, assignedTo }, A, 400);
+  await m.update('User', alt.id, { isActive: false });
+  await patch(id + '/assign', { ...assignment, assignedTo: alt.id }, A, 400);
+  await m.update('User', alt.id, { isActive: true });
+  const assigned = await patch(id + '/assign', assignment);
+  assert.ok(assigned.firstAssignedAt && assigned.assignedBy && assigned.assignedAt);
+  assert.equal((await get(id, C)).estimatedHours, 1.25);
+  assert.equal((await patch(id, input, C, 403)).code, 'RETASK_APPROVAL_REQUIRED');
+  assert.equal((await del(id, C, 403)).code, 'ASSIGNED_ACTION_DELETE_RESTRICTED');
+  await patch(id, input, E, 403);
+  await del(id, E, 403);
+  await patch(id + '/assign', assignment, E, 403);
+  await get(id, alt.token, 404);
+  for (const status of ['IN_PROGRESS', 'WAITING_ON_THEM', 'WAITING_ON_US', 'ON_HOLD'])
+    await patch(id + '/status', { status }, E);
+  await post(id + '/updates', { notes: 'Public', visibility: 'CLIENT_VISIBLE' }, E);
+  await post(id + '/updates', { notes: 'secret' }, E);
+  assert.equal((await get(id + '/updates', E)).length, 2);
+  assert.equal((await get(id + '/updates', C)).length, 1);
+  assert.equal((await get(id, C)).latestUpdate, 'Public');
+  assert.equal((await get(id, C)).updateCount, 1);
+  assert.equal((await get('?search=secret', C)).length, 0);
+  assert.equal((await get('?search=Public', C)).length, 1);
   assert.equal(
-    (await patch(id + '/due-date', { dueDate: '2099-01-01', notes: 'Deferred' })).flag,
-    'ON_TRACK',
+    (await get(id + '/history', C)).filter((e) => e.eventType === 'UPDATE_ADDED').length,
+    1,
   );
-  const assigned = await patch(id + '/assign', { ownerId: user.id });
-  assert.equal(assigned.owner.id, user.id);
-  assert.equal(assigned.referenceNo, one.referenceNo);
-  assert.equal(assigned.updateCount, 2);
-  for (const status of [
-    'IN_PROGRESS',
-    'WAITING_ON_THEM',
-    'WAITING_ON_US',
-    'ON_HOLD',
-    'COMPLETED',
-    'NOT_STARTED',
-    'CANCELLED',
-  ]) {
-    const changed = await patch(id + '/status', { status, notes: status });
-    assert.equal(changed.status, status);
-    assert.equal(!!changed.completedAt, status === 'COMPLETED');
-    assert.equal(changed.latestUpdate, status);
-  }
-  await call('POST', id + '/updates', { notes: '  ' }, 400);
-  for (const notes of ['Progress', 'Final update'])
-    await call('POST', id + '/updates', { notes }, 201);
-  const history = await get(id + '/updates?limit=2');
-  assert.deepEqual(
-    history.map((x) => x.notes),
-    ['Final update', 'Progress'],
+  await patch(id + '/estimation', { estimatedHours: 2.35 });
+  await patch(id + '/due-date', { dueDate: '2099-06-01' });
+  assert.equal((await get('/summary', C)).totalEstimatedHours, 2.35);
+  await submit(400, { ...proposal, proposedChanges: { action: 'Updated' } });
+  await submit(400, { ...proposal, proposedChanges: { status: 'COMPLETED' } });
+  const req = await submit(),
+    url = '/retask-requests/' + req.id;
+  assert.equal(req.originalData.action, 'Updated');
+  await submit(409);
+  assert.equal((await get('/retask-requests?status=PENDING')).length, 1);
+  await get(url, E, 403);
+  assert.equal((await get(url, C)).status, 'PENDING');
+  assert.equal((await get(id, C)).action, 'Updated');
+  assert.equal((await get('?hasPendingRetask=true', C)).length, 1);
+  await patch(url + '/withdraw', {}, C);
+  await patch(url + '/approve', {}, A, 409);
+  const again = async () => '/retask-requests/' + (await submit()).id;
+  const rejected = await again();
+  await patch(rejected + '/reject', {}, A, 400);
+  await patch(rejected + '/reject', { reviewRemarks: 'Declined' });
+  const conflict = await again();
+  await patch(id + '/estimation', { estimatedHours: 3 });
+  assert.equal((await patch(conflict + '/approve', {}, A, 409)).code, 'RETASK_REVIEW_CONFLICT');
+  await patch(conflict + '/withdraw', {}, C);
+  const approved = await again();
+  await patch(approved + '/approve', { assignedTo: client.id }, A, 400);
+  assert.equal((await get(approved)).status, 'PENDING');
+  await patch(approved + '/approve', { ...assignment, assignedTo: alt.id });
+  await patch(approved + '/reject', { reviewRemarks: 'Late' }, A, 409);
+  await get(id, E, 404);
+  assert.equal((await get(id, C)).action, 'Revised');
+  assert.equal((await get(id, C)).firstAssignedAt, assigned.firstAssignedAt);
+  assert.equal((await get(id + '/retask-requests', C)).length, 4);
+  assert.equal((await get(id + '/updates', alt.token)).length, 2);
+  assert.ok((await patch(id + '/status', { status: 'COMPLETED' }, alt.token)).completedAt);
+  assert.equal((await patch(id + '/reopen', { reason: 'Correction' })).completedAt, null);
+  const extra = { requestReason: 'New work', proposedChanges: { whyItMatters: 'Client feedback' } };
+  await patch(id + '/status', { status: 'COMPLETED' }, alt.token);
+  const completedRequest = '/retask-requests/' + (await submit(201, extra)).id;
+  await patch(completedRequest + '/approve', {}, A, 409);
+  await patch(completedRequest + '/approve', { reopen: true });
+  assert.equal((await get(id)).completedAt, null);
+  const pending =
+    '/retask-requests/' +
+    (await submit(201, { ...extra, proposedChanges: { action: 'Do not apply' } })).id;
+  await patch(id + '/status', { status: 'CANCELLED' }, A);
+  assert.equal((await get(pending)).status, 'REJECTED');
+  assert.equal((await get(id)).flag, null);
+  await del(id);
+  const replacement = await post('', input);
+
+  const internal = await post('', input, A);
+  await get('/' + internal.id, C, 404);
+  const ids = [replacement.id, internal.id];
+  const assignments = ids.map((actionId) => ({ actionId, ...assignment }));
+  await patch(
+    '/bulk/assign',
+    { assignments: [assignments[0], { ...assignments[1], assignedTo: client.id }] },
+    A,
+    400,
   );
-  assert.ok(history[0].createdAt);
-  assert.equal(history[0].createdBy.id, me.id);
-  assert.equal((await get('?search=Final%20update'))[0].latestUpdate, 'Final update');
-  const ids = many.map((x) => x.id);
-  await patch('/bulk/status', { ids: [...ids, foreign.id], status: 'COMPLETED' }, 404);
-  await patch('/bulk/assign', { ids: [...ids, foreign.id], ownerId: user.id }, 404);
-  await call('DELETE', '/bulk/delete', { ids: [...ids, foreign.id] }, 404);
-  assert.equal((await get('/' + ids[0])).status, 'NOT_STARTED');
-  assert.equal(
-    (await patch('/bulk/status', { ids: [...ids, ids[0]], status: 'COMPLETED' })).updatedCount,
-    3,
-  );
-  assert.equal((await patch('/bulk/assign', { ids, ownerId: user.id })).updatedCount, 3);
-  assert.equal((await get('/' + ids[0])).owner.id, user.id);
-  assert.ok((await get('/' + ids[0])).completedAt);
-  assert.equal((await call('DELETE', '/bulk/delete', { ids })).deletedCount, 3);
-  await call('DELETE', id);
-  await call('DELETE', id, undefined, 404);
-  await post({ referenceNo: one.referenceNo }, 409);
-  assert.equal(
-    (await items.findOne({ where: { id: one.id }, withDeleted: true })).deletedBy,
-    me.id,
-  );
-  assert.equal(await source.getRepository('ActionTrackerUpdate').countBy({ actionId: one.id }), 11);
-  assert.equal((await get()).length, 1);
-  await api('PATCH', 'projects/' + p.id, 200, admin, { name: 'Renamed ' + p.id });
-  assert.ok((await get('/' + two.id)).businessUnit.startsWith('Renamed'));
-  await api('PUT', path + '/projects', 200, admin, { projectIds: [] });
-  for (const suffix of ['', '/excel/export', '/settings', '/summary'])
-    await get(suffix, 403, token);
-  await api('DELETE', 'projects/' + p.id, 409, admin);
-  await api('PATCH', 'projects/' + p.id + '/status', 409, admin, { isActive: false });
-  await api('DELETE', route(other.id) + '/' + foreign.id, 200, admin);
-  await api('DELETE', 'projects/' + other.id, 409, admin);
-  const headers = { Authorization: 'Bearer ' + admin };
-  async function download(s) {
-    const r = await fetch(base + url + '/excel/' + s, { headers });
-    assert.equal(r.status, 200);
-    assert.match(r.headers.get('content-type'), /spreadsheetml/);
-    const book = new Workbook();
-    await book.xlsx.load(await r.arrayBuffer());
-    return book;
-  }
-  async function upload(bytes, method = 'preview', mode, filename = 'test.xlsx') {
-    const body = new FormData();
-    body.append('file', new Blob([bytes]), filename);
-    if (mode) body.append('importMode', mode);
-    const r = await fetch(base + url + '/excel/' + method, { method: 'POST', headers, body });
-    return { status: r.status, ...(await r.json()) };
-  }
-  assert.equal((await upload('bad')).status, 400);
-  assert.equal((await upload('bad', 'preview', null, 'test.xlsm')).status, 415);
-  assert.equal((await upload(Buffer.alloc(5242881))).status, 413);
-  const book = await download('template'),
-    sheet = book.getWorksheet('Action Tracker');
-  assert.equal(sheet.getCell('B2').text, config.trackerName);
-  assert.equal(sheet.getCell('B3').text, me.name);
-  assert.equal(sheet.getRow(6).cellCount, 12);
-  for (const col of ['F', 'H', 'I'])
-    assert.equal(sheet.getCell(col + '7').dataValidation.type, 'list');
-  assert.equal(sheet.getCell('G7').numFmt, 'dd mmm yyyy');
-  sheet.getCell('B2').value = 'Different';
-  const row = [
-    'COMPLETED',
+  assert.equal((await get('/' + replacement.id)).assignedTo, null);
+  await patch('/bulk/assign', { assignments });
+  assert.equal((await get('?assignedToMe=true&priority=HIGH', E)).length, 2);
+  assert.equal((await get('?createdByMe=true', C)).length, 1);
+  assert.equal((await get('?limit=1'))[0].id, internal.id);
+  await patch('/bulk/status', { ids, status: 'COMPLETED' });
+  assert.equal((await get('/summary', E)).completedEstimatedHours, 2.5);
+  await del('/bulk/delete', C, 403, { ids });
+  await del('/bulk/delete', A, 404, { ids: [replacement.id, crypto.randomUUID()] });
+  await get('/' + replacement.id);
+  await del('/bulk/delete', A, 200, { ids });
+  await http('DELETE', 'projects/' + pid, A, undefined, 409);
+  await get('/excel/export', E, 403);
+  await post('/excel/import', {}, C, 403);
+  const download = (s) => http('GET', path + '/excel/' + s, A, undefined, 200, true);
+  const book = new Workbook();
+  await book.xlsx.load(await download('template'));
+  const sheet = book.worksheets[0];
+  assert.equal(sheet.getRow(6).cellCount, 14);
+  sheet.getRow(7).values = [
     '',
-    '=2+2',
-    'Other project',
-    'External',
-    me.name,
-    '05 Dec 2020',
-    'Critical',
-    'Waiting on them',
-    'Reason',
-    '12 Nov 2020',
+    'REF-A',
+    'Imported',
+    '',
+    'Dev',
+    1.25,
+    assignment.dueDate,
+    'High',
+    '',
+    '',
+    '',
     'Initial',
   ];
-  sheet.getRow(7).values = row;
-  sheet.getRow(8).values = row.map((v, i) =>
-    i === 1 ? 'EXAMPLE' : i === 11 ? 'DELETE THIS ROW' : v,
-  );
-  sheet.getRow(9).values = row.map((v, i) => (i === 5 ? 'Nobody' : v));
-  sheet.getRow(10).values = row.map((v, i) => (i === 1 ? 'act-0003' : v));
-  sheet.getRow(11).values = row.map((v, i) => (i === 1 ? 'ACT-0003' : v));
-  sheet.getRow(12).values = row.map((v, i) => (i === 5 ? 'Updated' : v));
-  sheet.getRow(13).values = row.map((v, i) => (i === 2 ? { formula: '2+2', result: 4 } : v));
-  sheet.getRow(14).values = row;
-  const mixed = await book.xlsx.writeBuffer();
-  const preview = await upload(mixed);
-  assert.equal(preview.status, 200, preview.message);
-  assert.deepEqual(
-    ['validRows', 'invalidRows', 'duplicateRows', 'skippedExampleRows'].map((k) => preview.data[k]),
-    [1, 3, 3, 1],
-  );
-  assert.equal(preview.data.errors[0].rowNumber, 9);
-  assert.equal(preview.data.errors.find((e) => e.rowNumber === 12).code, 'OWNER_NOT_FOUND');
-  assert.equal(preview.data.duplicates.at(-1).match.rowNumber, 7);
-  assert.equal((await get()).length, 1);
-  assert.equal(preview.data.preview[0].flag, 'OVERDUE');
-  assert.equal(preview.data.warnings.length, 1);
-  assert.equal((await upload(mixed, 'import')).status, 422);
-  assert.equal((await get()).length, 1);
-  const result = await upload(mixed, 'import', 'VALID_ONLY');
-  assert.equal(result.status, 200, result.message);
-  assert.equal(result.data.importedRows, 1);
-  assert.equal(result.data.generatedReferences, 1);
-  assert.equal((await upload(mixed, 'import', 'VALID_ONLY')).status, 422);
-  const [imported] = await get('?source=EXCEL');
-  assert.equal(imported.projectId, p.id);
-  assert.equal(imported.latestUpdate, 'Initial');
-  assert.equal((await get('/settings')).trackerName, config.trackerName);
-  await call('POST', '/' + imported.id + '/updates', { notes: 'Latest' }, 201);
-  const exported = await download('export?source=EXCEL'),
-    out = exported.worksheets[0];
-  assert.equal(out.rowCount, 7);
-  assert.equal(out.getCell('C7').value, '=2+2');
-  assert.equal(out.getCell('L7').value, 'Latest');
-  assert.equal(out.getCell('A7').text, 'OVERDUE');
-  assert.equal((await upload(await exported.xlsx.writeBuffer())).data.duplicateRows, 1);
-  const simple = new Workbook(),
-    s = simple.addWorksheet('Simple');
-  s.addRow(sheet.getRow(6).values.slice(1));
-  s.addRow(
-    row.map((v, i) =>
-      i === 2 ? 'Concurrent import' : i === 5 ? me.email : i === 8 ? 'Completed' : v,
-    ),
-  );
-  const bytes = await simple.xlsx.writeBuffer();
-  const concurrent = await Promise.all([upload(bytes, 'import'), upload(bytes, 'import')]);
-  assert.deepEqual(concurrent.map((x) => x.status).sort(), [200, 422]);
-  assert.equal((await get('?status=COMPLETED'))[0].completedAt, null);
-  await source.query(
-    "ALTER TABLE action_tracker_updates ADD CONSTRAINT tracker_test_fail CHECK (notes <> 'rollback')",
-  );
-  try {
-    s.getCell('C2').value = 'Must roll back';
-    s.getCell('L2').value = 'rollback';
-    assert.equal((await upload(await simple.xlsx.writeBuffer(), 'import')).status, 500);
-    assert.equal((await get('?search=Must%20roll')).length, 0);
-    await patch('/' + two.id + '/status', { status: 'COMPLETED', notes: 'rollback' }, 500);
-    assert.equal((await get('/' + two.id)).status, 'WAITING_ON_THEM');
-  } finally {
-    await source.query('ALTER TABLE action_tracker_updates DROP CONSTRAINT tracker_test_fail');
+  sheet.getRow(8).values = ['', '', 'Blank'];
+  sheet.getRow(9).values = ['', '', 'Missing hours', '', 'Dev'];
+  const bytes = await book.xlsx.writeBuffer();
+  const upload = (route, n, mode = 'ALL_OR_NOTHING') => {
+    const form = new FormData();
+    form.append('file', new Blob([bytes]), 'actions.xlsx');
+    form.append('importMode', mode);
+    return post('/excel/' + route, form, A, n);
+  };
+  assert.equal((await upload('preview', 200)).validRows, 2);
+  await upload('import', 422);
+  assert.equal((await get()).length, 0);
+  assert.equal((await upload('import', 200, 'VALID_ONLY')).importedRows, 2);
+  assert.equal((await upload('preview', 200)).duplicateRows, 2);
+  const out = new Workbook();
+  await out.xlsx.load(await download('export?isAssigned=true'));
+  assert.equal(out.worksheets[0].getCell('L7').value, 'Initial');
+  assert.equal((await get('?isAssigned=false')).length, 1);
+  const legacyBook = new Workbook();
+  const legacySheet = legacyBook.addWorksheet('Old');
+  legacySheet.addRow([
+    'Flag',
+    'Ref',
+    'Action',
+    'Project / BU',
+    'Person',
+    'Owner',
+    'Due Date',
+    'Priority',
+    'Status',
+    'Why it matters',
+    'Date Raised',
+    'Notes / Update',
+  ]);
+  legacySheet.addRow(['', 'L-1', 'Legacy', '', 'Contact', 'Dev', assignment.dueDate, 'HIGH']);
+  const legacyUpload = async (route, status) => {
+    const form = new FormData();
+    form.append('file', new Blob([await legacyBook.xlsx.writeBuffer()]), 'legacy.xlsx');
+    return post('/excel/' + route, form, A, status);
+  };
+  const preview = await legacyUpload('preview', 200);
+  assert.equal(preview.templateVersion, 'LEGACY');
+  assert.equal(preview.errors[0].code, 'EXCEL_ESTIMATION_REQUIRED');
+  legacySheet.getCell('M1').value = 'Estimated Hours';
+  legacySheet.getCell('M2').value = 1.25;
+  legacySheet.getCell('D2').value = 'Different project';
+  await legacyUpload('import', 422);
+  legacySheet.getCell('D2').value = '';
+  await legacyUpload('import', 200);
+  const old = await m.findOneByOrFail('ActionTrackerItem', { projectId: pid, referenceNo: 'L-1' });
+  assert.equal(old.person, 'Contact');
+  assert.equal(old.ownerId, dev.id);
+  const outside = await http('POST', 'projects/' + other + '/action-tracker', A, input, 201);
+  const imported = (await get('?isAssigned=true&search=REF-A'))[0];
+  assert.equal(imported.source, 'EXCEL');
+  await del('/bulk/delete', A, 404, { ids: [imported.id, outside.id] });
+  await get('/' + imported.id);
+  await patch('/' + imported.id + '/assign', { ...assignment, assignedTo: alt.id });
+  await m.delete('UserProject', { projectId: pid, userId: alt.id });
+  await patch('/' + imported.id + '/assign', { ...assignment, assignedTo: alt.id }, A, 400);
+  await http('PATCH', 'projects/' + pid, A, { name: 'Renamed ' + crypto.randomUUID() });
+  assert.equal((await get('/' + imported.id)).referenceNo, 'REF-A');
+  if (source.options.type === 'mssql') {
+    const race = (url, b, t) =>
+      fetch(base + path + url, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+        body: JSON.stringify(b),
+      }).then((r) => r.status);
+    const [x, y] = await Promise.all([post('', input), post('', input)]);
+    assert.notEqual(x.referenceNo, y.referenceNo);
+    const [edit, assign] = await Promise.all([
+      race('/' + x.id, { action: 'Before' }, C),
+      race('/' + x.id + '/assign', assignment, A),
+    ]);
+    assert.ok([200, 403].includes(edit));
+    assert.equal(assign, 200);
+    await patch('/' + x.id, input, C, 403);
+    const decision =
+      '/retask-requests/' + (await post('/' + x.id + '/retask-requests', proposal)).id;
+    assert.deepEqual(
+      (
+        await Promise.all([
+          race(decision + '/approve', {}, A),
+          race(decision + '/reject', { reviewRemarks: 'Rejected' }, A),
+        ])
+      ).sort(),
+      [200, 409],
+    );
   }
+  await m.delete('UserProject', { projectId: pid, userId: dev.id });
+  await get('', E, 403);
 };

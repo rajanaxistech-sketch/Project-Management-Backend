@@ -5,7 +5,7 @@ import { Source, Status, normalize } from '../constants/action-tracker';
 import { ApiError } from '../utils/api-error';
 import { calculateActionFlag } from '../utils/action-tracker-flag';
 import { Parsed, workbook } from '../utils/action-tracker-excel';
-import { code, createSchema, Input, Query } from '../validators/action-tracker.validator';
+import { code, excelSchema, Input, Query } from '../validators/action-tracker.validator';
 import { identity, insert } from './action-tracker.service';
 import * as repo from '../repositories/action-tracker.repository';
 type Owner = {
@@ -20,6 +20,7 @@ export function directory(users: Owner[]) {
     names = new Map<string, Owner[]>();
   for (const u of users) {
     emails.set(normalize(u.email), u);
+    emails.set(u.id, u);
     for (const name of new Set([
       normalize(u.name),
       normalize(u.firstName + ' ' + (u.lastName ?? '')),
@@ -48,9 +49,13 @@ export async function download(c: repo.Context, query?: Query) {
   const { display } = directory(users);
   const data = query ? (await repo.items(m, c, query, undefined, true)).rows : undefined;
   return workbook(
-    await repo.settings(m, c.project),
+    c.project.name,
     users.map(display),
-    data?.map((x) => ({ ...x, owner: display({ ...x.owner, email: x.owner.email! }) })),
+    data?.map((x) => ({
+      ...x,
+      businessUnit: c.project.name,
+      owner: x.assignedTo ? display(x.assignedTo) : '',
+    })),
   );
 }
 type Issue = { rowNumber: number; field: string; code: string; message: string };
@@ -71,7 +76,7 @@ export async function processRows(
     duplicates: (Issue & { match: Match })[] = [];
   if (trackerName && normalize(trackerName) !== normalize(settings.trackerName))
     warnings.push('Tracker name differs from project settings. Settings will not change.');
-  const schema = createSchema(c.day, true);
+  const schema = excelSchema(c.day);
   const checked = rows.map(({ rowNumber, owner, invalid, input }) => {
     const matches = resolve(owner);
     const issues: Issue[] = invalid.map((field) => ({
@@ -80,21 +85,36 @@ export async function processRows(
       code: 'INVALID_EXCEL_FILE',
       message: 'Formulas and error cells are not allowed.',
     }));
-    if (matches.length !== 1)
+    if (input.businessUnit && normalize(input.businessUnit) !== normalize(c.project.name))
       issues.push({
         rowNumber,
-        field: 'owner',
-        code: matches.length ? 'OWNER_AMBIGUOUS' : 'OWNER_NOT_FOUND',
-        message: matches.length
-          ? 'Multiple owners match. Use a unique email.'
-          : 'Owner not found in active project users.',
+        field: 'project',
+        code: 'PROJECT_ACCESS_DENIED',
+        message: 'Project must match the selected workspace.',
       });
-    const result = schema.safeParse({ ...input, ownerId: matches[0]?.id });
+    if (owner && matches.length !== 1)
+      issues.push({
+        rowNumber,
+        field: 'assignedTo',
+        code: 'EXCEL_INVALID_ASSIGNEE',
+        message: matches.length
+          ? 'Multiple employees match. Use a unique email.'
+          : 'No eligible employee matches this project.',
+      });
+    const result = schema.safeParse({ ...input, assignedTo: owner ? matches[0]?.id : undefined });
     if (!result.success)
       for (const i of result.error.issues) {
         const field = String(i.path[0]);
-        if (field !== 'ownerId')
-          issues.push({ rowNumber, field, code: code(field, i.message), message: i.message });
+
+        issues.push({
+          rowNumber,
+          field,
+          code:
+            field === 'estimatedHours' && input.estimatedHours === undefined
+              ? 'EXCEL_ESTIMATION_REQUIRED'
+              : code(field, i.message),
+          message: i.message,
+        });
       }
     errors.push(...issues);
     return {
@@ -136,10 +156,8 @@ export async function processRows(
         rowNumber,
         field: referenceNo ? 'referenceNo' : 'action',
         match,
-        code: referenceNo ? 'ACTION_REFERENCE_ALREADY_EXISTS' : 'POTENTIAL_DUPLICATE',
-        message: referenceNo
-          ? 'Reference already exists.'
-          : 'Matching action, person, owner and dates.',
+        code: referenceNo ? 'EXCEL_DUPLICATE_REFERENCE' : 'POTENTIAL_DUPLICATE',
+        message: referenceNo ? 'Reference already exists.' : 'Matching action, assignee and dates.',
       });
     else {
       valid.push(value);
@@ -159,6 +177,9 @@ export async function processRows(
     duplicateRows = duplicates.length,
     invalidRows = totalRows - validRows - duplicateRows;
   const summary = {
+    templateVersion: data.templateVersion,
+    assignedRows: valid.filter((x) => x.assignedTo).length,
+    unassignedRows: valid.filter((x) => !x.assignedTo).length,
     trackerName,
     trackerOwner,
     totalRows,
@@ -187,7 +208,7 @@ export async function processRows(
   return {
     ...summary,
     importedRows: inserted.length,
-    generatedReferences: valid.filter((v) => !v.referenceNo).length,
+    generatedReferences: inserted.flatMap((x, i) => (valid[i].referenceNo ? [] : [x.referenceNo])),
     skippedRows: totalRows - validRows,
   };
 }

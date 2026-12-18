@@ -34,7 +34,7 @@ test('menu order, scope, action filtering and permission matrix', () => {
     ),
   );
   const access = { catalog: rows, permissions: [...registered] };
-  assert.equal(registered.size, 50);
+  assert.equal(registered.size, 45);
   const groups = menus(access);
   assert.deepEqual(
     groups.map((g) => g.label),
@@ -46,33 +46,27 @@ test('menu order, scope, action filtering and permission matrix', () => {
   );
   assert.deepEqual(
     groups[0].children.map((c) => c.label),
-    [
-      'Password Management',
-      'Content Calendar',
-      'Action Tracker',
-      'Task Management',
-      'Document Library',
-    ],
+    ['Password Management', 'Content Calendar', 'Action Tracker', 'Document Library'],
   );
   const children = groups.flatMap((g) => g.children);
-  assert.equal(new Set(children.map((c) => c.routePath)).size, 9);
+  assert.equal(new Set(children.map((c) => c.routePath)).size, 8);
   for (const [i, c] of children.entries()) {
-    assert.equal(c.dataScope, i < 5 ? 'PROJECT' : 'GLOBAL');
+    assert.equal(c.dataScope, i < 4 ? 'PROJECT' : 'GLOBAL');
     assert.ok(c.icon);
     assert.ok(c.actions.some((a) => a.key === c.key + '.view'));
   }
-  access.permissions = ['settings.users.edit', 'project.tasks.view'];
+  access.permissions = ['settings.users.edit', 'project.action_tracker.view'];
   const limited = menus(access);
   assert.equal(limited.length, 1);
   assert.deepEqual(
     limited[0].children.map((c) => c.routePath),
-    ['/project/tasks'],
+    ['/project/action-tracker'],
   );
   assert.deepEqual(
     limited[0].children[0].actions.map((a) => a.key),
-    ['project.tasks.view'],
+    ['project.action_tracker.view'],
   );
   access.permissions = ['settings.users.edit'];
   assert.deepEqual(menus(access), []);
-  assert.equal(menus(access, true).flatMap((g) => g.children).length, 9);
+  assert.equal(menus(access, true).flatMap((g) => g.children).length, 8);
 });

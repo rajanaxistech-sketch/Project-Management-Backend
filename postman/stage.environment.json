@@ -157,6 +157,42 @@
       "value": "",
       "type": "default",
       "enabled": true
+    },
+    {
+      "key": "clientToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "employeeToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "superAdminToken",
+      "value": "",
+      "enabled": true,
+      "type": "secret"
+    },
+    {
+      "key": "retaskRequestId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "employeeId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
+    },
+    {
+      "key": "secondEmployeeId",
+      "value": "",
+      "enabled": true,
+      "type": "default"
     }
   ]
 }

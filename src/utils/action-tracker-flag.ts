@@ -6,27 +6,32 @@ export const today = (now = new Date(), zone = process.env.BUSINESS_TIMEZONE || 
   localDay(now, zone).toString();
 const soon = 3;
 export function calculateActionFlag(
-  { dueDate, status }: { dueDate: string; status: Status },
+  { dueDate, status }: { dueDate?: string | null; status: Status },
   day = today(),
 ) {
+  if (!dueDate || status === Status.CANCELLED)
+    return {
+      flag: status === Status.COMPLETED ? Flag.COMPLETED : null,
+      isOverdue: false,
+      daysRemaining: null,
+      overdueDays: 0,
+    };
   const daysRemaining = Temporal.PlainDate.from(day).until(dueDate).days;
   const flag =
     status === Status.COMPLETED
       ? Flag.COMPLETED
-      : status === Status.CANCELLED
-        ? Flag.CANCELLED
-        : daysRemaining < 0
-          ? Flag.OVERDUE
-          : daysRemaining === 0
-            ? Flag.DUE_TODAY
-            : daysRemaining <= soon
-              ? Flag.DUE_SOON
-              : Flag.ON_TRACK;
+      : daysRemaining < 0
+        ? Flag.OVERDUE
+        : daysRemaining === 0
+          ? Flag.DUE_TODAY
+          : daysRemaining <= soon
+            ? Flag.DUE_SOON
+            : Flag.ON_TRACK;
   const isOverdue = flag === Flag.OVERDUE;
   return { flag, isOverdue, overdueDays: isOverdue ? -daysRemaining : 0, daysRemaining };
 }
 export const open = "a.status NOT IN ('COMPLETED','CANCELLED')";
-export const conditions: Record<Flag, string> = {
+export const conditions: Record<Flag | 'CANCELLED', string> = {
   OVERDUE: open + ' AND a.dueDate < :today',
   DUE_TODAY: open + ' AND a.dueDate = :today',
   DUE_SOON: open + ' AND a.dueDate > :today AND a.dueDate <= :soon',

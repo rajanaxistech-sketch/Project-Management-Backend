@@ -16,7 +16,8 @@ import { Priority, Status, Source } from '../constants/action-tracker';
 const text = sqlServer ? { type: 'nvarchar' as const, length: 'MAX' } : { type: 'text' as const };
 // TypeORM's SQL Server utc option rebuilds input UTC fields as local time.
 // Supply the local fields of UTC midnight so tedious writes the same DATE it reads.
-function sqlDate(value: string) {
+function sqlDate(value: string | null) {
+  if (!value) return value;
   const midnight = new Date(value + 'T00:00:00Z');
   return new Date(midnight.getTime() - midnight.getTimezoneOffset() * 60000);
 }
@@ -47,6 +48,7 @@ export class ActionTrackerSetting extends TrackerRecord {
 @Index(['projectId'])
 @Index(['projectId', 'referenceNo'], { unique: true })
 @Index(['projectId', 'ownerId'])
+@Index('tracker_creator', ['projectId', 'createdBy'])
 @Index(['projectId', 'dueDate'])
 @Index(['projectId', 'status'])
 @Index(['projectId', 'priority'])
@@ -66,11 +68,33 @@ export class ActionTrackerItem extends TrackerRecord {
   @Column(text) action!: string;
   @Column({ name: 'business_unit', type: String, length: 255, nullable: true }) businessUnit!:
     string | null;
-  @Column({ length: 255 }) person!: string;
-  @Column({ type: uuid, name: 'owner_id' }) ownerId!: string;
-  @ManyToOne(() => User, { nullable: false }) @JoinColumn({ name: 'owner_id' }) owner!: User;
-  @Column({ ...date, name: 'due_date' }) dueDate!: string;
-  @Column({ type: String, length: 16 }) priority!: Priority;
+  @Column({ type: String, length: 255, nullable: true }) person!: string | null;
+  // Keep the existing indexed owner FK as the V5 assignee.
+  @Column({ type: uuid, name: 'owner_id', nullable: true }) ownerId!: string | null;
+  @ManyToOne(() => User) @JoinColumn({ name: 'owner_id' }) owner!: User | null;
+  @Column({ ...date, name: 'due_date', nullable: true }) dueDate!: string | null;
+  @Column({ type: String, length: 16, nullable: true }) priority!: Priority | null;
+  @Column({ type: uuid, name: 'assigned_by', nullable: true }) assignedBy!: string | null;
+  @ManyToOne(() => User) @JoinColumn({ name: 'assigned_by' }) assigner?: User;
+  @Column({ type: timestamp, name: 'assigned_at', nullable: true }) assignedAt!: Date | null;
+  @Column({ type: timestamp, name: 'first_assigned_at', nullable: true })
+  firstAssignedAt!: Date | null;
+  @Column({ name: 'legacy_assigned', default: false }) legacyAssigned!: boolean;
+  @Column({
+    name: 'estimated_hours',
+    type: 'decimal',
+    precision: 10,
+    scale: 2,
+    nullable: true,
+    transformer: {
+      to: (n: number | null) => n,
+      from: (n: string | null) => (n == null ? null : Number(n)),
+    },
+  })
+  estimatedHours!: number | null;
+  @Column({ ...text, name: 'drive_link', nullable: true }) driveLink!: string | null;
+  @Column({ length: 10, default: 'INTERNAL' }) origin!: string;
+  @Column({ default: 1 }) version!: number;
   @Column({ type: String, length: 24, default: Status.NOT_STARTED }) status!: Status;
   @Column({ ...text, name: 'why_it_matters', nullable: true }) whyItMatters!: string | null;
   @Column({ ...date, name: 'date_raised' }) dateRaised!: string;
@@ -90,5 +114,45 @@ export class ActionTrackerUpdate extends Mapping {
   @ManyToOne(() => ActionTrackerItem, { nullable: false })
   @JoinColumn({ name: 'action_id' })
   item!: ActionTrackerItem;
+  @Column({ length: 16, default: 'INTERNAL' }) visibility!: string;
   @Column(text) notes!: string;
+}
+
+const json = sqlServer ? 'simple-json' : 'jsonb';
+@Entity('action_retask_requests')
+@Index('tracker_pending', ['actionId'], { unique: true, where: "status = 'PENDING'" })
+export class ActionRetaskRequest extends Base {
+  @Column({ name: 'action_id', type: uuid }) actionId!: string;
+  @ManyToOne(() => ActionTrackerItem, { nullable: false })
+  @JoinColumn({ name: 'action_id' })
+  item!: ActionTrackerItem;
+  @Column({ name: 'requested_by', type: uuid }) requestedBy!: string;
+  @ManyToOne(() => User, { nullable: false })
+  @JoinColumn({ name: 'requested_by' })
+  requester!: User;
+  @Column({ ...text, name: 'request_reason' }) requestReason!: string;
+  @Column({ type: json, name: 'original_data' }) originalData!: object;
+  @Column({ type: json, name: 'proposed_changes' }) proposedChanges!: object;
+  @Column({ name: 'action_version' }) actionVersion!: number;
+  @Column({ length: 12, default: 'PENDING' }) status!: string;
+  @Column({ name: 'reviewed_by', type: uuid, nullable: true }) reviewedBy!: string | null;
+  @ManyToOne(() => User) @JoinColumn({ name: 'reviewed_by' }) reviewer?: User;
+  @Column({ name: 'reviewed_at', type: timestamp, nullable: true }) reviewedAt!: Date | null;
+  @Column({ ...text, name: 'review_remarks', nullable: true }) reviewRemarks!: string | null;
+  @Column({ name: 'withdrawn_at', type: timestamp, nullable: true }) withdrawnAt!: Date | null;
+}
+@Entity('action_activity')
+@Index('tracker_activity', ['actionId', 'createdAt'])
+export class ActionActivity extends Mapping {
+  @PrimaryGeneratedColumn('uuid') id!: string;
+  @Column({ name: 'action_id', type: uuid }) actionId!: string;
+  @ManyToOne(() => ActionTrackerItem, { nullable: false })
+  @JoinColumn({ name: 'action_id' })
+  item!: ActionTrackerItem;
+  @Column({ name: 'project_id', type: uuid }) projectId!: string;
+  @Column({ name: 'note_visibility', type: String, length: 16, nullable: true })
+  noteVisibility?: string;
+  @Column({ name: 'event_type', length: 32 }) eventType!: string;
+  @Column({ type: json, name: 'old_values', nullable: true }) oldValues?: object;
+  @Column({ type: json, name: 'new_values', nullable: true }) newValues?: object;
 }

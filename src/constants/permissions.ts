@@ -45,15 +45,7 @@ export const catalog: MenuGroup[] = [
         icon: 'Target',
         routePath: '/project/action-tracker',
         dataScope: 'PROJECT',
-        actions: standard,
-      },
-      {
-        key: 'project.tasks',
-        label: 'Task Management',
-        icon: 'ListChecks',
-        routePath: '/project/tasks',
-        dataScope: 'PROJECT',
-        actions: [...standard, 'assign'],
+        actions: [...standard, 'work'],
       },
       {
         key: documentKey,

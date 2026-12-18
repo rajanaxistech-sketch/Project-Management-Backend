@@ -1,26 +1,30 @@
 import { Workbook, Worksheet } from 'exceljs';
 import { normalize, priorities, statuses } from '../constants/action-tracker';
 import { ApiError } from './api-error';
-import { readAnyWorkbook } from './content-calendar-archive';
+import { readWorkbook } from './content-calendar-archive';
 import { cellValue, excelDate } from './content-calendar-excel';
 const headers = {
   flag: 'Flag',
   referenceNo: 'Ref',
   action: 'Action',
-  businessUnit: 'Project / BU',
-  person: 'Person',
-  owner: 'Owner',
+  businessUnit: 'Project',
+  owner: 'Assigned To',
+  estimatedHours: 'Estimated Hours',
   dueDate: 'Due Date',
   priority: 'Priority',
   status: 'Status',
-  whyItMatters: 'Why it matters',
+  whyItMatters: 'Why It Matters',
   dateRaised: 'Date Raised',
   notes: 'Notes / Update',
 };
-type Key = keyof typeof headers;
-const keys = Object.keys(headers) as Key[];
+const legacy = { ...headers, person: 'Person', driveLink: 'Drive Link', createdBy: 'Created By' };
+type Key = keyof typeof legacy;
+const keys = Object.keys(legacy) as Key[];
 const header = (s: string) => normalize(s).replace(/\s*\/\s*/g, '/');
 const HEADER_ALIASES: Record<Key, string[]> = {
+  estimatedHours: [],
+  driveLink: [],
+  createdBy: [],
   flag: ['flag'],
   referenceNo: ['ref', 'ref #', 'reference', 'reference no', 'reference number'],
   action: ['action', 'action item', 'task', 'title'],
@@ -66,9 +70,8 @@ function isPlaceholderMetadata(value: string) {
   if (/^(<[^>]+>|\[[^\]]+\]|n\/a|none|tbd)$/i.test(v)) return true;
   return false;
 }
-const essential: Key[] = ['action', 'person', 'owner', 'dueDate', 'priority', 'dateRaised'];
+const essential: Key[] = ['action', 'owner', 'dueDate', 'priority', 'dateRaised'];
 function detect(sheets: Worksheet[]) {
-  let matched = false;
   for (const sheet of sheets.filter((s) => s.state === 'visible')) {
     for (let n = 1; n <= Math.min(sheet.rowCount, 20); n++) {
       const columns = new Map<Key, number>();
@@ -76,13 +79,14 @@ function detect(sheets: Worksheet[]) {
       sheet.getRow(n).eachCell((cell, i) => {
         const value = header(cell.text);
         const key = keys.find(
-          (k) => header(headers[k]) === value || HEADER_ALIASES[k].includes(value),
+          (k) => header(legacy[k]) === value || HEADER_ALIASES[k].includes(value),
         );
         if (!key) return;
         if (columns.has(key)) duplicate = true;
         columns.set(key, i);
       });
-      if (columns.size >= 2) matched = true;
+
+      if (!columns.has('person') && !columns.has('estimatedHours')) continue;
       if (!essential.every((k) => columns.has(k))) continue;
       if (duplicate)
         throw new ApiError(400, 'Duplicate column headers.', 'EXCEL_DUPLICATE_HEADERS');
@@ -91,8 +95,8 @@ function detect(sheets: Worksheet[]) {
   }
   throw new ApiError(
     400,
-    'Expected Action, Person, Owner, Due Date, Priority and Date Raised in rows 1-20.',
-    matched ? 'EXCEL_REQUIRED_COLUMNS_MISSING' : 'EXCEL_HEADERS_NOT_FOUND',
+    'Use the V5 or legacy Action Tracker headers in rows 1-20.',
+    'EXCEL_HEADERS_MISSING',
   );
 }
 function date(value: unknown, system: boolean) {
@@ -108,7 +112,9 @@ function date(value: unknown, system: boolean) {
 export async function parse(buffer: Buffer, filename = '') {
   if (buffer.length > 5242880)
     throw new ApiError(413, 'Maximum file size is 5 MB.', 'EXCEL_FILE_TOO_LARGE');
-  const book = await readAnyWorkbook(buffer, filename);
+  if (filename && !/\.xlsx$/i.test(filename))
+    throw new ApiError(415, 'Only XLSX supported.', 'INVALID_EXCEL_FILE');
+  const book = await readWorkbook(buffer);
   const { sheet, columns, n } = detect(book.worksheets);
   let trackerName = '',
     trackerOwner = '',
@@ -132,7 +138,7 @@ export async function parse(buffer: Buffer, filename = '') {
     const values = new Map<Key, unknown>();
     for (const [key, col] of columns) {
       if (key === 'flag') continue;
-      const v = cellValue(row.getCell(col), key);
+      const v = cellValue(row.getCell(col), key === 'driveLink' ? 'link' : key);
       if (v === null) invalid.push(key);
       if (v != null && String(v).trim()) values.set(key, v);
     }
@@ -162,53 +168,63 @@ export async function parse(buffer: Buffer, filename = '') {
       status: enumeration('status'),
       whyItMatters: str('whyItMatters'),
       notes: str('notes') || undefined,
-      dateRaised: date(values.get('dateRaised'), system),
-      dueDate: date(values.get('dueDate'), system),
+      dateRaised: values.has('dateRaised') ? date(values.get('dateRaised'), system) : undefined,
+      driveLink: str('driveLink') || undefined,
+      estimatedHours: values.has('estimatedHours')
+        ? /^\d+(\.\d{1,2})?$/.test(str('estimatedHours'))
+          ? Number(str('estimatedHours'))
+          : NaN
+        : undefined,
+      dueDate: values.has('dueDate') ? date(values.get('dueDate'), system) : undefined,
     };
     rows.push({ rowNumber, invalid, input, owner: str('owner') });
     if (rows.length > 1000)
       throw new ApiError(422, 'Maximum 1000 actions.', 'EXCEL_ROW_LIMIT_EXCEEDED');
   }
-  return { trackerName, trackerOwner, skippedExampleRows, rows };
+  return {
+    templateVersion: columns.has('person') ? 'LEGACY' : 'V5',
+    trackerName,
+    trackerOwner,
+    skippedExampleRows,
+    rows,
+  };
 }
 export type Parsed = Awaited<ReturnType<typeof parse>>;
 type ExportRow = {
-  flag: string;
+  flag: string | null;
   referenceNo: string;
   action: string;
   businessUnit: string;
-  person: string;
+  estimatedHours: number | null;
+  driveLink: string | null;
+  createdBy: { name: string };
   owner: string;
-  dueDate: string;
-  priority: string;
+  dueDate: string | null;
+  priority: string | null;
   status: string;
   whyItMatters: string | null;
   dateRaised: string;
   latestUpdate: string | null;
 };
-export async function workbook(
-  settings: { trackerName: string; trackerOwner: { name: string } | null },
-  owners: string[],
-  rows?: ExportRow[],
-) {
+export async function workbook(project: string, owners: string[], rows?: ExportRow[]) {
   if (rows && rows.length > 1000)
     throw new ApiError(422, 'Filter to 1000 actions or fewer.', 'EXCEL_ROW_LIMIT_EXCEEDED');
   const book = new Workbook();
   const sheet = book.addWorksheet('Action Tracker', {
     views: [{ state: 'frozen', ySplit: 6, xSplit: 2 }],
   });
-  sheet.columns = [16, 17, 50, 26, 26, 30, 18, 17, 23, 46, 18, 48].map((width) => ({ width }));
-  sheet.mergeCells('A1:L1');
+  sheet.columns = [16, 17, 50, 26, 26, 30, 18, 17, 23, 46, 18, 48, 40, 28].map((width) => ({
+    width,
+  }));
+  sheet.mergeCells('A1:N1');
   sheet.getCell('A1').value = 'ACTION TRACKER';
   sheet.getRow(1).height = 32;
-  sheet.getRow(2).values = ['Tracker name:', settings.trackerName];
-  sheet.getRow(3).values = ['Owner:', settings.trackerOwner?.name ?? ''];
-  for (const line of [2, 3]) sheet.mergeCells('B' + line + ':L' + line);
-  sheet.mergeCells('A4:L4');
-  sheet.getCell('A4').value =
-    'Filter the Person column before a call. Filter Status to Waiting on them to see what is stuck elsewhere.';
-  sheet.getCell('A4').font = { italic: true, color: { argb: 'FF315976' } };
-  sheet.getRow(6).values = Object.values(headers);
+  sheet.mergeCells('A2:N2');
+  sheet.getCell('A2').value = project;
+  sheet.mergeCells('A3:N3');
+  sheet.getCell('A3').value =
+    'Enter actions below row 6. Assignment requires hours, priority and due date. Leave Ref blank for automatic numbering.';
+  sheet.getRow(6).values = [...Object.values(headers), 'Drive Link', 'Created By'];
   const fill = (argb: string) => ({
     type: 'pattern' as const,
     pattern: 'solid' as const,
@@ -223,14 +239,14 @@ export async function workbook(
     });
   }
   const last = 6 + (rows ? Math.max(1, rows.length) : 1000);
-  sheet.autoFilter = 'A6:L' + last;
+  sheet.autoFilter = 'A6:N' + last;
   const labels = (list: typeof priorities) => '"' + list.map((x) => x.label).join(',') + '"';
   const lists: Record<number, string> = { 8: labels(priorities), 9: labels(statuses) };
   if (owners.length && owners.length <= 1000) {
     const lookup = book.addWorksheet('Owners', { state: 'veryHidden' });
     owners.forEach((name) => lookup.addRow([name]));
     book.definedNames.add('Owners!$A$1:$A$' + owners.length, 'EligibleOwners');
-    lists[6] = 'EligibleOwners';
+    lists[5] = 'EligibleOwners';
   }
   const label = (list: typeof priorities, v: string) => list.find((x) => x.value === v)!.label;
   for (let i = 7; i <= last; i++) {
@@ -243,19 +259,22 @@ export async function workbook(
         x.referenceNo,
         x.action,
         x.businessUnit,
-        x.person,
         x.owner,
-        new Date(x.dueDate + 'T00:00:00Z'),
-        label(priorities, x.priority),
+        x.estimatedHours,
+        x.dueDate ? new Date(x.dueDate + 'T00:00:00Z') : null,
+        x.priority ? label(priorities, x.priority) : null,
         label(statuses, x.status),
         x.whyItMatters,
         new Date(x.dateRaised + 'T00:00:00Z'),
         x.latestUpdate,
+        x.driveLink,
+        x.createdBy.name,
       ];
-    for (let j = 1; j <= 12; j++) {
+    for (let j = 1; j <= 14; j++) {
       const cell = row.getCell(j);
       cell.fill = fill(x?.flag === 'OVERDUE' ? 'FFFFDAD6' : j === 1 ? 'FFE8EFF5' : 'FFFFF7D6');
       cell.alignment = { vertical: 'top', wrapText: true };
+      if (j === 6) cell.numFmt = '0.00';
       if (j === 7 || j === 11) cell.numFmt = 'dd mmm yyyy';
       if (lists[j])
         cell.dataValidation = {
@@ -268,7 +287,7 @@ export async function workbook(
     }
   }
   sheet.addConditionalFormatting({
-    ref: 'A7:L' + last,
+    ref: 'A7:N' + last,
     rules: [
       {
         type: 'expression',

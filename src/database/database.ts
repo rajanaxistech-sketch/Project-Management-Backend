@@ -1,4 +1,5 @@
 import { ProjectMaster1797552000000 } from './migrations/mssql/1797552000000-ProjectMaster';
+import { backfillTracker } from './tracker-upgrade';
 import { source } from './data-source';
 import { run } from './command';
 import { APP_ENV, local } from '../config/env';
@@ -22,6 +23,25 @@ void run(async () => {
         );
         if (legacy) await new ProjectMaster1797552000000().up(m.queryRunner!);
       });
+    }
+    if (existing.some((t) => t.name === 'action_tracker_items')) {
+      const [legacy] = await source.query(
+        "SELECT 1 AS legacy WHERE COL_LENGTH('dbo.action_tracker_items','origin') IS NULL",
+      );
+      if (legacy)
+        await source.transaction(async (m) => {
+          for (const field of [
+            'owner_id uniqueidentifier',
+            'person nvarchar(255)',
+            'priority nvarchar(16)',
+            'due_date date',
+          ])
+            await m.query('ALTER TABLE action_tracker_items ALTER COLUMN ' + field + ' NULL');
+          await m.query(
+            "ALTER TABLE action_tracker_items ADD origin nvarchar(10) NOT NULL DEFAULT 'INTERNAL', legacy_assigned bit NOT NULL DEFAULT 0",
+          );
+          await backfillTracker(m.queryRunner!);
+        });
     }
     const diff = await source.driver.createSchemaBuilder().log();
     if (

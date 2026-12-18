@@ -9,26 +9,19 @@ import { actionTrackerKey } from '../constants/permissions';
 import * as c from '../controllers/action-tracker.controller';
 import * as v from '../validators/action-tracker.validator';
 const file = spreadsheet(
-  /\.(xlsx|xls|xlsm|xlsb|ods|csv)$/i,
+  /\.xlsx$/i,
   new Set([
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'application/vnd.ms-excel',
-    'application/vnd.ms-excel.sheet.macroenabled.12',
-    'application/vnd.ms-excel.sheet.binary.macroenabled.12',
-    'application/vnd.oasis.opendocument.spreadsheet',
-    'text/csv',
-    'application/csv',
-    'text/plain',
     'application/octet-stream',
     'application/zip',
     '',
   ]),
-  'Only .xlsx, .xls, .xlsm, .xlsb, .ods, and .csv files are supported.',
+  'Only XLSX is supported.',
 );
 const parse =
-  (schema: z.ZodType | typeof v.createSchema, key: 'body' | 'query' = 'body'): RequestHandler =>
+  (schema: z.ZodType, key: 'body' | 'query' = 'body'): RequestHandler =>
   (req, res, next) => {
-    const result = (typeof schema === 'function' ? schema() : schema).safeParse(req[key] ?? {});
+    const result = schema.safeParse(req[key] ?? {});
     if (!result.success) {
       const issue = result.error.issues[0],
         field = String(issue.path[0]);
@@ -37,6 +30,19 @@ const parse =
         (!req.body?.notes || (typeof req.body.notes === 'string' && !req.body.notes.trim()))
           ? 'ACTION_UPDATE_REQUIRED'
           : v.code(field, issue.message);
+      const leaf = String(issue.path.at(-1));
+      const value = issue.path.reduce<unknown>(
+        (obj, key) => (obj && typeof obj === 'object' ? Reflect.get(obj, key) : undefined),
+        req[key],
+      );
+      if (value === undefined || value === null) {
+        const required: Record<string, string> = {
+          estimatedHours: 'ESTIMATED_HOURS_REQUIRED',
+          priority: 'PRIORITY_REQUIRED',
+          dueDate: 'DUE_DATE_REQUIRED',
+        };
+        res.locals.validationCode = required[leaf] ?? res.locals.validationCode;
+      }
       throw result.error;
     }
     res.locals[key] = result.data;
@@ -57,25 +63,60 @@ router.use(
   validate(z.strictObject({ projectId: uuid }), 'params', 'INVALID_REQUEST'),
   c.guard,
 );
-router.get('/settings', c.read('settings'));
-router.put('/settings', edit, parse(v.settings), c.change('settings'));
+const admin = permit({ superOnly: true, all: [actionTrackerKey + '.view'] });
+const requestId = validate(
+  z.strictObject({ projectId: uuid, requestId: uuid }),
+  'params',
+  'INVALID_REQUEST',
+);
+router.get('/assignees', admin, parse(v.list, 'query'), c.read('assignees'));
+router.get('/retask-requests', parse(v.requests, 'query'), c.read('requests'));
+router.get('/retask-requests/:requestId', requestId, c.read('request'));
+router.patch(
+  '/retask-requests/:requestId/approve',
+  admin,
+  requestId,
+  parse(v.approve),
+  c.change('approve'),
+);
+router.patch(
+  '/retask-requests/:requestId/reject',
+  admin,
+  requestId,
+  parse(v.reject),
+  c.change('reject'),
+);
+router.patch(
+  '/retask-requests/:requestId/withdraw',
+  edit,
+  requestId,
+  parse(z.strictObject({})),
+  c.change('withdraw'),
+);
+router.get('/settings', admin, c.read('settings'));
+router.put('/settings', admin, parse(v.settings), c.change('settings'));
 router.get('/', query, c.read('list'));
 router.post('/', create, parse(v.createSchema), c.change('create'));
 router.get('/summary', query, c.read('summary'));
 router.get('/dropdowns', c.read('dropdowns'));
-router.get('/excel/template', c.read('template'));
-router.get('/excel/export', query, c.read('export'));
-router.post('/excel/preview', create, file, parse(v.upload), c.receive(false));
-router.post('/excel/import', create, file, parse(v.upload), c.receive(true));
-router.patch('/bulk/status', status, parse(v.bulkStatus), c.change('edit', true));
-router.patch('/bulk/assign', edit, parse(v.bulkAssign), c.change('edit', true));
-router.delete('/bulk/delete', remove, parse(v.remove), c.change('delete', true));
+router.get('/excel/template', admin, c.read('template'));
+router.get('/excel/export', admin, query, c.read('export'));
+router.post('/excel/preview', admin, file, parse(v.upload), c.receive(false));
+router.post('/excel/import', admin, file, parse(v.upload), c.receive(true));
+router.patch('/bulk/status', admin, parse(v.bulkStatus), c.change('status', true));
+router.patch('/bulk/assign', admin, parse(v.bulkAssign), c.change('assign', true));
+router.delete('/bulk/delete', admin, parse(v.remove), c.change('delete', true));
 router.get('/:id', params, c.read('details'));
 router.patch('/:id', edit, params, parse(v.edit), c.change('edit'));
 router.delete('/:id', remove, params, parse(z.strictObject({})), c.change('delete'));
-router.patch('/:id/status', status, params, parse(v.change), c.change('edit'));
-router.patch('/:id/assign', edit, params, parse(v.assign), c.change('edit'));
-router.patch('/:id/due-date', edit, params, parse(v.due), c.change('edit'));
+router.patch('/:id/status', status, params, parse(v.change), c.change('status'));
+router.patch('/:id/assign', admin, params, parse(v.assign), c.change('assign'));
+router.patch('/:id/due-date', admin, params, parse(v.due), c.change('due'));
 router.post('/:id/updates', edit, params, parse(v.update), c.change('update'));
 router.get('/:id/updates', params, parse(v.page, 'query'), c.read('history'));
+router.patch('/:id/estimation', admin, params, parse(v.estimation), c.change('estimation'));
+router.patch('/:id/reopen', admin, params, parse(v.reopen), c.change('reopen'));
+router.post('/:id/retask-requests', edit, params, parse(v.request), c.change('request'));
+router.get('/:id/retask-requests', params, parse(v.requests, 'query'), c.read('requests'));
+router.get('/:id/history', params, parse(v.page, 'query'), c.read('timeline'));
 export default router;

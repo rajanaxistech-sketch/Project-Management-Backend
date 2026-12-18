@@ -53,9 +53,9 @@ test('Tracker reads only first matching visible sheet, reordered columns and exa
       other.addRow(row);
     }),
   );
-  assert.equal(result.skippedExampleRows, 1);
-  assert.equal(result.rows.length, 2);
-  assert.equal(result.rows[1].rowNumber, 5);
+  assert.equal(result.skippedExampleRows, 2);
+  assert.equal(result.rows.length, 1);
+  assert.equal(result.rows[0].rowNumber, 2);
   const { input, invalid } = result.rows[0];
   assert.deepEqual(invalid, []);
   assert.equal(input.priority, 'CRITICAL');
@@ -65,8 +65,8 @@ test('Tracker reads only first matching visible sheet, reordered columns and exa
   assert.equal(input.notes, row[7]);
   assert.equal(input.businessUnit, 'Project');
 });
-test('Template is blank and has twelve original columns', async () => {
-  const bytes = await workbook({ trackerName: 'Tracker', trackerOwner: null }, []);
+test('Template is blank and has fourteen V5 columns', async () => {
+  const bytes = await workbook('Tracker', []);
   assert.deepEqual((await parse(bytes)).rows, []);
   const book = new Workbook();
   await book.xlsx.load(bytes);
@@ -74,15 +74,17 @@ test('Template is blank and has twelve original columns', async () => {
     'Flag',
     'Ref',
     'Action',
-    'Project / BU',
-    'Person',
-    'Owner',
+    'Project',
+    'Assigned To',
+    'Estimated Hours',
     'Due Date',
     'Priority',
     'Status',
-    'Why it matters',
+    'Why It Matters',
     'Date Raised',
     'Notes / Update',
+    'Drive Link',
+    'Created By',
   ]);
 });
 for (const [value, system, expected] of [
@@ -112,7 +114,7 @@ test('Tracker rejects formula business fields even with cached results', async (
   assert.deepEqual(data.rows[0].invalid, ['action']);
 });
 for (const [code, edit] of [
-  ['EXCEL_REQUIRED_COLUMNS_MISSING', (s) => (s.getCell('A1').value = 'Unknown')],
+  ['EXCEL_HEADERS_MISSING', (s) => (s.getCell('A1').value = 'Unknown')],
   ['EXCEL_DUPLICATE_HEADERS', (s) => (s.getCell('M1').value = 'Owner')],
   [
     'EXCEL_ROW_LIMIT_EXCEEDED',

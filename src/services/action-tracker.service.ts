@@ -3,6 +3,8 @@ import { EntityManager, In } from 'typeorm';
 import { z } from 'zod';
 import { User } from '../entities/user.entity';
 import {
+  ActionActivity,
+  ActionRetaskRequest as Retask,
   ActionTrackerItem as Item,
   ActionTrackerSetting as Setting,
   ActionTrackerUpdate as Update,
@@ -13,6 +15,7 @@ import { ApiError } from '../utils/api-error';
 import * as v from '../validators/action-tracker.validator';
 type Context = repo.Context;
 async function requireOwner(m: EntityManager, c: Context, id: string, tracker = false) {
+  if (tracker && id === c.user) return;
   if ((await repo.owners(m, c.project.id)).some((u) => u.id === id)) return;
   if (tracker)
     throw new ApiError(
@@ -21,9 +24,11 @@ async function requireOwner(m: EntityManager, c: Context, id: string, tracker = 
       'INVALID_TRACKER_OWNER',
     );
   const user = await m.findOneBy(User, { id });
-  if (!user) throw new ApiError(400, 'Unknown owner.', 'OWNER_NOT_FOUND');
-  if (!user.isActive) throw new ApiError(400, 'Owner inactive.', 'OWNER_INACTIVE');
-  throw new ApiError(400, 'Owner unavailable in this project.', 'OWNER_NOT_ASSIGNED_TO_PROJECT');
+  if (!user) throw new ApiError(400, 'Unknown employee.', 'ASSIGNEE_NOT_FOUND');
+  if (!user.isActive) throw new ApiError(400, 'Inactive employee.', 'ASSIGNEE_INACTIVE');
+  if (!(await m.existsBy('UserProject', { projectId: c.project.id, userId: id })))
+    throw new ApiError(400, 'Employee outside project.', 'ASSIGNEE_NOT_IN_PROJECT');
+  throw new ApiError(400, 'Choose an eligible internal employee.', 'ASSIGNEE_NOT_ELIGIBLE');
 }
 export async function configure(m: EntityManager, c: Context, input: z.infer<typeof v.settings>) {
   await requireOwner(m, c, input.trackerOwnerId, true);
@@ -33,19 +38,9 @@ export async function configure(m: EntityManager, c: Context, input: z.infer<typ
   else await m.insert(Setting, { ...input, projectId, createdBy: c.user });
   return repo.settings(m, c.project);
 }
-export function identity(
-  x: Pick<v.Input, 'action' | 'person' | 'ownerId' | 'dateRaised' | 'dueDate'>,
-) {
+export function identity(x: Pick<v.Input, 'action' | 'assignedTo' | 'dateRaised' | 'dueDate'>) {
   return createHash('sha256')
-    .update(
-      JSON.stringify([
-        normalize(x.action),
-        normalize(x.person),
-        x.ownerId,
-        x.dateRaised,
-        x.dueDate,
-      ]),
-    )
+    .update(JSON.stringify([normalize(x.action), x.assignedTo ?? null, x.dateRaised, x.dueDate]))
     .digest('hex');
 }
 // Called under project-access.write's transaction and project lock. Include deleted
@@ -74,91 +69,311 @@ export async function insert(m: EntityManager, c: Context, inputs: v.Input[], so
     }
   }
   const updates: Pick<Update, 'actionId' | 'notes' | 'createdBy'>[] = [];
+  const now = new Date();
   let next = 0;
-  const rows = inputs.map(({ notes, referenceNo, ...data }) => {
+  const rows = inputs.map(({ notes, referenceNo, assignedTo, ...data }) => {
     const id = randomUUID();
     if (notes) updates.push({ actionId: id, notes, createdBy: c.user });
     return {
       ...data,
+      ownerId: assignedTo ?? null,
+      origin: c.client ? 'CLIENT' : 'INTERNAL',
+      ...(assignedTo ? { assignedAt: now, firstAssignedAt: now, assignedBy: c.user } : {}),
       id,
       referenceNo: referenceNo ?? available[next++],
       projectId,
-      identityHash: identity(data),
+      identityHash: identity({ ...data, assignedTo }),
       createdBy: c.user,
       source,
       completedAt: source === Source.MANUAL && data.status === Status.COMPLETED ? new Date() : null,
     };
   });
-  for (let i = 0; i < rows.length; i += 75) await m.insert(Item, rows.slice(i, i + 75));
+  for (let i = 0; i < rows.length; i += 50) await m.insert(Item, rows.slice(i, i + 50));
   for (let i = 0; i < updates.length; i += 250) await m.insert(Update, updates.slice(i, i + 250));
+
+  const events = rows.flatMap((r, i) => {
+    const event = (eventType: string, newValues?: object) => ({
+      projectId,
+      actionId: r.id,
+      createdBy: c.user,
+      eventType,
+      newValues,
+    });
+    return [
+      ...(inputs[i].notes ? [{ ...event('UPDATE_ADDED'), noteVisibility: 'INTERNAL' }] : []),
+      event(source === Source.EXCEL ? 'ACTION_IMPORTED' : 'ACTION_CREATED'),
+      ...(r.ownerId
+        ? [
+            event('ACTION_ASSIGNED', {
+              assignedTo: r.ownerId,
+              estimatedHours: r.estimatedHours,
+              dueDate: r.dueDate,
+              priority: r.priority,
+            }),
+          ]
+        : []),
+    ];
+  });
+  for (let i = 0; i < events.length; i += 150)
+    await m.insert(ActionActivity, events.slice(i, i + 150));
   return rows;
 }
-export async function create(m: EntityManager, c: Context, input: v.Input) {
-  await requireOwner(m, c, input.ownerId);
-  const [row] = await insert(m, c, [input], Source.MANUAL);
-  return repo.details(m, c, row.id);
+function reject(code: string, message: string, status = 400): never {
+  throw new ApiError(status, message, code);
 }
-type Patch = Partial<Omit<v.Input, 'referenceNo'>>;
+function validateFields(
+  a: {
+    dueDate?: string | null;
+    dateRaised: string;
+    priority?: string | null;
+    estimatedHours?: number | null;
+  },
+  assigned: boolean,
+) {
+  if (a.dueDate && a.dueDate < a.dateRaised)
+    reject('INVALID_DUE_DATE', 'Due date cannot precede date raised.');
+  if (assigned) {
+    if (!a.estimatedHours) reject('ESTIMATED_HOURS_REQUIRED', 'Estimated hours are required.');
+    if (!a.priority) reject('PRIORITY_REQUIRED', 'Priority is required.');
+    if (!a.dueDate) reject('DUE_DATE_REQUIRED', 'Due date is required.');
+  }
+}
+export async function create(m: EntityManager, c: Context, input: z.infer<typeof v.createSchema>) {
+  if (!c.admin && (!c.client || input.assignedTo || input.estimatedHours))
+    reject('ACTION_ASSIGNMENT_RESTRICTED', 'Only Super Admin can assign or estimate work.', 403);
+  const row = {
+    ...input,
+    dateRaised: c.day,
+    status: Status.NOT_STARTED,
+    person: null,
+    businessUnit: null,
+  };
+  validateFields(row, !!row.assignedTo);
+  if (row.assignedTo) await requireOwner(m, c, row.assignedTo);
+  const [saved] = await insert(m, c, [row], Source.MANUAL);
+  return repo.details(m, c, saved.id);
+}
+type Patch = Partial<
+  z.infer<typeof v.createSchema> &
+    z.infer<typeof v.update> &
+    z.infer<typeof v.request> & {
+      status: Status;
+      reason: string;
+      reviewRemarks: string;
+      reopen: boolean;
+    }
+>;
+export type Operation =
+  | 'edit'
+  | 'delete'
+  | 'assign'
+  | 'status'
+  | 'estimation'
+  | 'due'
+  | 'reopen'
+  | 'request'
+  | 'approve'
+  | 'reject'
+  | 'withdraw'
+  | 'update';
+function snapshot(a: Item) {
+  const { action, priority, dueDate, whyItMatters, driveLink } = a;
+  return { action, priority, dueDate, whyItMatters, driveLink };
+}
 export async function mutate(
   m: EntityManager,
   c: Context,
-  ids: string[],
-  patch: Patch | null,
-  bulk: boolean,
+  id: string,
+  kind: Operation,
+  input: Patch,
+  bulk = false,
 ) {
-  const projectId = c.project.id,
-    updatedBy = c.user,
-    now = new Date();
-  const rows = await repo.records(m, projectId, ids);
-  const where = { projectId, id: In(ids) };
-  if (!patch) {
-    await m.update(Item, where, { updatedBy, deletedAt: now, deletedBy: updatedBy });
-    return { deletedCount: ids.length };
-  }
-  const { notes, ...values } = patch;
-  if (values.ownerId) await requireOwner(m, c, values.ownerId);
-  if (values.status && bulk) {
-    const changed = rows.filter((r) => r.status !== values.status);
-    if (changed.length)
-      await m.update(
-        Item,
-        { projectId, id: In(changed.map((r) => r.id)) },
-        {
-          status: values.status,
-          updatedBy,
-          completedAt: values.status === Status.COMPLETED ? now : null,
-        },
-      );
-    return { updatedCount: changed.length };
-  }
-  const change = { ...values, updatedBy, updatedAt: now };
-  if (bulk) {
-    // Owner is part of the Excel identity. Update all hashes in one statement.
-    const params: Record<string, string> = {};
-    const cases = rows.map((r, i) => {
-      params['id' + i] = r.id;
-      params['hash' + i] = identity({ ...r, ...values });
-      return 'WHEN :id' + i + ' THEN :hash' + i;
+  const now = new Date(),
+    projectId = c.project.id,
+    user = c.user;
+  const decision = ['approve', 'reject', 'withdraw'].includes(kind);
+  const request = decision
+    ? (await repo.requests(m, c, { page: 1, limit: 1 }, id, true)).rows[0]
+    : undefined;
+  const actionId = request?.actionId ?? id;
+  const [a] = await repo.records(m, c, [actionId]);
+  const event = (
+    eventType: string,
+    newValues?: object,
+    oldValues?: object,
+    noteVisibility?: string,
+  ) =>
+    m.insert(ActionActivity, {
+      actionId,
+      projectId,
+      createdBy: user,
+      eventType,
+      newValues,
+      oldValues,
+      noteVisibility,
     });
-    await m
-      .createQueryBuilder()
-      .update(Item)
-      .set({ ...change, identityHash: () => 'CASE id ' + cases.join(' ') + ' END' })
-      .where(where)
-      .setParameters(params)
-      .execute();
-    return { updatedCount: rows.length };
+  const close = async (reason: string) => {
+    const result = await m.update(
+      Retask,
+      { actionId, status: 'PENDING' },
+      { status: 'REJECTED', reviewedAt: now, reviewedBy: user, reviewRemarks: reason },
+    );
+    if (result.affected) await event('RETASK_REJECTED', { reason });
+  };
+  const previous = repo.previouslyAssigned(a);
+  if (!c.admin) {
+    if (bulk) reject('ACTION_EDIT_RESTRICTED', 'Bulk management requires Super Admin.', 403);
+    if (c.client) {
+      if (kind === 'edit' && previous)
+        reject(
+          'RETASK_APPROVAL_REQUIRED',
+          'This action has already been assigned. Submit a change request for approval.',
+          403,
+        );
+      if (kind === 'delete' && previous)
+        reject(
+          'ASSIGNED_ACTION_DELETE_RESTRICTED',
+          'Only Super Admin can delete an assigned action.',
+          403,
+        );
+      if (!['edit', 'delete', 'withdraw', 'request'].includes(kind))
+        reject('ACTION_EDIT_RESTRICTED', 'Operation restricted.', 403);
+    } else if (!['status', 'update'].includes(kind))
+      reject('ACTION_EDIT_RESTRICTED', 'Employee access is limited to progress updates.', 403);
   }
-  const result = { ...rows[0], ...values };
-  if (result.dateRaised > c.day)
-    throw new ApiError(400, 'Date raised cannot be in the future.', 'INVALID_DATE_RAISED');
-  if (result.dueDate < result.dateRaised)
-    throw new ApiError(400, 'Due date cannot precede date raised.', 'DUE_DATE_BEFORE_DATE_RAISED');
-  const completion =
-    values.status && values.status !== rows[0].status
-      ? { completedAt: values.status === Status.COMPLETED ? now : null }
-      : {};
-  await m.update(Item, where, { ...change, ...completion, identityHash: identity(result) });
-  if (notes) await m.insert(Update, { actionId: ids[0], notes, createdBy: updatedBy });
-  return repo.details(m, c, ids[0]);
+  if (kind === 'delete') {
+    await close('Action deleted.');
+    await m.update(Item, actionId, { deletedAt: now, deletedBy: user, updatedBy: user });
+    await event('ACTION_DELETED');
+    return { deletedCount: 1 };
+  }
+  if (kind === 'request') {
+    if (!c.client)
+      reject('ACTION_EDIT_RESTRICTED', 'Only the submitting client may request changes.', 403);
+    if (!previous || a.status === Status.CANCELLED)
+      reject('ACTION_NOT_ASSIGNED', 'An assigned, non-cancelled action is required.', 409);
+    if (await m.existsBy(Retask, { actionId, status: 'PENDING' }))
+      reject('RETASK_ALREADY_PENDING', 'A request is already pending.', 409);
+    const originalData = snapshot(a);
+    const proposedChanges = Object.fromEntries(
+      Object.entries(input.proposedChanges!).filter(
+        ([k, val]) => originalData[k as keyof typeof originalData] !== val,
+      ),
+    );
+    if (!Object.keys(proposedChanges).length)
+      reject('RETASK_NO_CHANGES', 'Propose at least one change.');
+    const proposed = { ...a, ...proposedChanges };
+    validateFields(proposed, false);
+    if (a.ownerId && (!proposed.dueDate || !proposed.priority))
+      reject('RETASK_INVALID_CHANGES', 'Assigned work must retain priority and due date.');
+    const saved = await m.save(Retask, {
+      actionId,
+      requestedBy: user,
+      requestReason: input.requestReason,
+      originalData,
+      proposedChanges,
+      actionVersion: a.version,
+    });
+    await event('RETASK_REQUESTED', { requestId: saved.id });
+    return saved;
+  }
+  let patch = input;
+  if (request) {
+    if (request.status !== 'PENDING')
+      reject('RETASK_ALREADY_REVIEWED', 'Request already resolved.', 409);
+    if (kind === 'withdraw' && (!c.client || request.requestedBy !== user))
+      reject('RETASK_WITHDRAWAL_RESTRICTED', 'Only the requester may withdraw.', 403);
+    if (kind === 'approve') {
+      if (request.actionVersion !== a.version)
+        reject(
+          'RETASK_REVIEW_CONFLICT',
+          'Action changed. Reject or withdraw and submit a refreshed request.',
+          409,
+        );
+      patch = { ...v.edit.parse(request.proposedChanges), ...input };
+      if (a.status === Status.COMPLETED && !input.reopen)
+        reject('INVALID_STATUS_TRANSITION', 'Explicitly reopen completed work.', 409);
+    }
+    const status = kind === 'approve' ? 'APPROVED' : kind === 'reject' ? 'REJECTED' : 'WITHDRAWN';
+    await m.update(Retask, id, {
+      status,
+      ...(kind === 'withdraw'
+        ? { withdrawnAt: now }
+        : { reviewedBy: user, reviewedAt: now, reviewRemarks: input.reviewRemarks ?? null }),
+    });
+    await event('RETASK_' + status, { requestId: id });
+    if (kind !== 'approve') return m.findOneByOrFail(Retask, { id });
+  }
+  const { assignedTo, notes, visibility, reason, status, reopen, reviewRemarks, ...fields } = patch;
+  const change: Partial<Item> = { ...fields, updatedBy: user };
+  if (kind === 'estimation' && !a.ownerId)
+    reject('ACTION_NOT_ASSIGNED', 'Assign an employee before revising the estimate.', 409);
+  if (assignedTo) {
+    await requireOwner(m, c, assignedTo);
+    Object.assign(change, {
+      ownerId: assignedTo,
+      assignedBy: user,
+      assignedAt: now,
+      ...(!previous ? { firstAssignedAt: now } : {}),
+    });
+    await event(
+      previous ? 'ACTION_REASSIGNED' : 'ACTION_ASSIGNED',
+      { assignedTo },
+      { assignedTo: a.ownerId },
+    );
+  }
+  const result = { ...a, ...change };
+  const opening = kind === 'reopen' || reopen;
+  const next = opening ? (status ?? Status.IN_PROGRESS) : status;
+  if (kind !== 'update' && next !== Status.CANCELLED) validateFields(result, !!result.ownerId);
+  if (next) {
+    if (opening) {
+      if (
+        !c.admin ||
+        a.status !== Status.COMPLETED ||
+        [Status.COMPLETED, Status.CANCELLED].includes(next)
+      )
+        reject('INVALID_STATUS_TRANSITION', 'Only completed actions may reopen.', 409);
+      await event('ACTION_REOPENED', { reason: reason ?? reviewRemarks ?? request?.requestReason });
+    } else if (
+      a.status === Status.COMPLETED ||
+      a.status === Status.CANCELLED ||
+      (!c.admin && [Status.NOT_STARTED, Status.CANCELLED].includes(next))
+    )
+      reject('INVALID_STATUS_TRANSITION', 'Transition restricted.', 409);
+    if (next !== Status.CANCELLED && !result.ownerId)
+      reject('ACTION_NOT_ASSIGNED', 'Assign an employee first.', 409);
+    if (next !== Status.CANCELLED && c.admin && !assignedTo && result.ownerId)
+      await requireOwner(m, c, result.ownerId);
+    change.status = next;
+    change.completedAt = next === Status.COMPLETED ? now : null;
+    if (next === Status.CANCELLED) await close('Action cancelled.');
+    if (next === Status.COMPLETED) await event('ACTION_COMPLETED');
+    await event('STATUS_UPDATED', { status: next }, { status: a.status });
+  }
+  if (notes) {
+    await m.insert(Update, {
+      actionId,
+      notes,
+      visibility: visibility ?? 'INTERNAL',
+      createdBy: user,
+    });
+    await event('UPDATE_ADDED', undefined, undefined, visibility ?? 'INTERNAL');
+  }
+  if (kind !== 'update') {
+    if (!['status', 'reopen'].includes(kind)) change.version = a.version + 1;
+    for (const [key, name] of [
+      ['estimatedHours', 'ESTIMATION_UPDATED'],
+      ['dueDate', 'DUE_DATE_UPDATED'],
+      ['priority', 'PRIORITY_UPDATED'],
+    ] as const)
+      if (a[key] !== result[key])
+        await event(name, { [key]: result[key], reason }, { [key]: a[key] });
+    if (kind === 'edit' || kind === 'approve')
+      await event('ACTION_UPDATED', snapshot(result), snapshot(a));
+    change.identityHash = identity({ ...result, assignedTo: result.ownerId ?? undefined });
+    await m.update(Item, actionId, change);
+  }
+  if (request) return m.findOneByOrFail(Retask, { id });
+  if (!bulk) return repo.details(m, c, actionId);
 }

@@ -4,6 +4,8 @@ require('ts-node/register/transpile-only');
 const { today, calculateActionFlag } = require('../src/utils/action-tracker-flag');
 const {
   createSchema,
+  excelSchema,
+  assign,
   edit,
   list,
   bulkAssign,
@@ -37,7 +39,7 @@ for (const [date, dueDate, flag, days] of [
     }
     for (const status of ['CANCELLED', 'COMPLETED']) {
       const result = calculateActionFlag({ dueDate, status }, date);
-      assert.equal(result.flag, status);
+      assert.equal(result.flag, status === 'CANCELLED' ? null : status);
       assert.equal(result.overdueDays, 0);
       assert.equal(result.isOverdue, false);
     }
@@ -48,15 +50,41 @@ test('London daylight saving changes the business date at UTC 23:00 in June', ()
   assert.equal(today(new Date('2026-12-01T23:00Z'), 'Europe/London'), '2026-12-01');
 });
 const ownerId = crypto.randomUUID(),
-  input = { ownerId, action: 'Send rates', person: 'Partner', dueDate: day, priority: 'HIGH' };
+  input = {
+    assignedTo: ownerId,
+    estimatedHours: 1.25,
+    action: 'Send rates',
+    dueDate: day,
+    priority: 'HIGH',
+  };
 test('Manual and spreadsheet validation, defaults and immutable fields', () => {
-  const manual = createSchema(day),
-    excel = createSchema(day, true);
-  const action = manual.parse(input);
+  const manual = createSchema,
+    excel = excelSchema(day);
+  const action = excel.parse(input);
   assert.equal(action.dateRaised, day);
   assert.equal(action.status, 'NOT_STARTED');
-  assert.ok(!excel.safeParse(input).success);
-  assert.deepEqual(excel.parse({ ...input, dateRaised: day }), action);
+  assert.ok(manual.safeParse({ action: 'Title' }).success);
+  for (const estimatedHours of [undefined, 0, -1, 1.234, '2', NaN, 1e8])
+    assert.ok(
+      !assign.safeParse({ assignedTo: ownerId, priority: 'HIGH', dueDate: day, estimatedHours })
+        .success,
+    );
+  for (const estimatedHours of [0.5, 1, 1.25, 2.5, 8, 12.75, 40])
+    assert.ok(
+      assign.safeParse({ assignedTo: ownerId, priority: 'HIGH', dueDate: day, estimatedHours })
+        .success,
+    );
+  for (const delta of [
+    { action: ' ' },
+    { driveLink: 'file:///test' },
+    { dateRaised: day },
+    { person: 'Contact' },
+    { status: 'IN_PROGRESS' },
+    { projectId: ownerId },
+    { createdBy: ownerId },
+    { referenceNo: 'A' },
+  ])
+    assert.ok(!manual.safeParse({ ...input, ...delta }).success);
   for (const [key, size] of Object.entries({
     action: 5000,
     person: 255,
@@ -85,7 +113,7 @@ test('Manual and spreadsheet validation, defaults and immutable fields', () => {
   for (const trackerName of [' ', 'X', 'a'.repeat(256)])
     assert.ok(!settings.safeParse({ trackerName, trackerOwnerId: ownerId }).success);
   assert.equal(identity(action), identity({ ...action, action: ' send  RATES ' }));
-  assert.notEqual(identity(action), identity({ ...action, ownerId: crypto.randomUUID() }));
+  assert.notEqual(identity(action), identity({ ...action, assignedTo: crypto.randomUUID() }));
   assert.ok(!bulkAssign.safeParse({ ownerId, ids: Array(101).fill(ownerId) }).success);
   for (const q of [
     { limit: 101 },

@@ -238,6 +238,7 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
     await settings.test('Action Tracker SQL Server, RBAC and XLSX lifecycle', async () => {
       try {
         await require('./action-tracker-api')({
+          password: config.ADMIN_PASSWORD,
           api,
           base,
           admin,

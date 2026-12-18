@@ -1,11 +1,13 @@
-import { EntityManager } from 'typeorm';
-import { catalog, SYSTEM } from '../../constants/permissions';
+import { EntityManager, Like } from 'typeorm';
+import { catalog, SYSTEM, actionTrackerKey } from '../../constants/permissions';
 import { MenuModule } from '../../entities/module.entity';
 import { Permission } from '../../entities/permission.entity';
 import { RolePermission } from '../../entities/role-permission.entity';
 import { Role } from '../../entities/role.entity';
 export async function seedPermissions(m: EntityManager) {
   const role = await m.findOneByOrFail(Role, { systemKey: SYSTEM, isActive: true });
+  await m.update(MenuModule, { key: 'project.tasks', isActive: true }, { isActive: false });
+  await m.update(Permission, { key: Like('project.tasks.%'), isActive: true }, { isActive: false });
   let count = 0;
   async function menu(
     item: Pick<MenuModule, 'key' | 'label' | 'icon' | 'routePath' | 'dataScope'>,
@@ -17,6 +19,7 @@ export async function seedPermissions(m: EntityManager) {
     if (!existing) count++;
     return m.save(MenuModule, {
       ...existing,
+      ...(key === actionTrackerKey ? { isActive: true } : {}),
       key,
       label,
       icon,
@@ -46,6 +49,8 @@ export async function seedPermissions(m: EntityManager) {
           });
           count++;
         }
+        if (child.key === actionTrackerKey && !p.isActive)
+          await m.update(Permission, p.id, { isActive: true });
         const pair = { roleId: role.id, permissionId: p.id };
         if (!(await m.existsBy(RolePermission, pair))) {
           await m.insert(RolePermission, pair);
