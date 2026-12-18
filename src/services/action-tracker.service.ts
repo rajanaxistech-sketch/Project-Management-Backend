@@ -133,7 +133,8 @@ function validateFields(
   if (a.dueDate && a.dueDate < a.dateRaised)
     reject('INVALID_DUE_DATE', 'Due date cannot precede date raised.');
   if (assigned) {
-    if (!a.estimatedHours) reject('ESTIMATED_HOURS_REQUIRED', 'Estimated hours are required.');
+    if (a.estimatedHours === null || a.estimatedHours === undefined)
+      reject('ESTIMATED_HOURS_REQUIRED', 'Estimated hours are required.');
     if (!a.priority) reject('PRIORITY_REQUIRED', 'Priority is required.');
     if (!a.dueDate) reject('DUE_DATE_REQUIRED', 'Due date is required.');
   }
@@ -149,6 +150,7 @@ export async function create(m: EntityManager, c: Context, input: z.infer<typeof
     businessUnit: null,
   };
   validateFields(row, !!row.assignedTo);
+  if (row.estimatedHours === 0) row.estimatedHours = undefined;
   if (row.assignedTo) await requireOwner(m, c, row.assignedTo);
   const [saved] = await insert(m, c, [row], Source.MANUAL);
   return repo.details(m, c, saved.id);
@@ -371,6 +373,7 @@ export async function mutate(
         await event(name, { [key]: result[key], reason }, { [key]: a[key] });
     if (kind === 'edit' || kind === 'approve')
       await event('ACTION_UPDATED', snapshot(result), snapshot(a));
+    if (change.estimatedHours === 0) change.estimatedHours = null;
     change.identityHash = identity({ ...result, assignedTo: result.ownerId ?? undefined });
     await m.update(Item, actionId, change);
   }

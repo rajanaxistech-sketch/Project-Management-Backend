@@ -31,7 +31,7 @@ const fields = {
 };
 const estimatedHours = z
   .number()
-  .positive()
+  .nonnegative()
   .max(99999999.99)
   .refine((n) => /^\d+(\.\d{1,2})?$/.test(String(n)), 'Use at most two decimal places.');
 const assignment = { assignedTo: uuid, estimatedHours, dueDate: date, priority: z.enum(Priority) };
