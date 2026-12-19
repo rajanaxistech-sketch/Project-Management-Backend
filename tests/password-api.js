@@ -13,7 +13,9 @@ module.exports = async function passwordApi({
   currentPassword,
   user,
   logs,
+  sent,
 }) {
+  const companyId = (await source.manager.findOneByOrFail('Project', { id: ids[0] })).companyId;
   const cats = 'projects/' + ids[0] + '/password-categories',
     otherCats = 'projects/' + ids[1] + '/password-categories',
     link = 'https://accounts.google.com/',
@@ -90,8 +92,7 @@ module.exports = async function passwordApi({
       username: 'Case.Name',
       password,
       categoryId,
-      accessGivenTo: [{ externalName: 'Agency' }, { userId: user.id }],
-      forwardedTo: [{ externalName: 'Agency' }, { externalName: 'Partner' }],
+      accessGivenTo: [{ userId: me.id }, { userId: user.id }],
     };
   await post(url, { ...body, link }, 400);
   await post(url, body, 409);
@@ -100,13 +101,13 @@ module.exports = async function passwordApi({
   await post(url, { ...body, forwardedTo: [{ externalName: 'Agency', userId: me.id }] }, 400);
   await post(url, { ...body, categoryId: seeded[2].id }, 404);
   await post('projects/' + crypto.randomUUID() + '/passwords', body, 404);
-  const only = 'projects/' + (await post('projects', { name: 'Category only' })).id;
+  const only = 'projects/' + (await post('projects', { companyId, name: 'Category only' })).id;
   await post(only + '/password-categories', { name: 'Example', link });
   assert.equal((await get(only + '/usage')).dependencies.passwordCategories, 1);
   await del(only, 409);
   await patch(only + '/status', { isActive: false }, 409);
   await patch(only, { name: 'Renamed with category' });
-  const spare = (await post('projects', { name: 'Unused for credentials' })).id;
+  const spare = (await post('projects', { companyId, name: 'Unused for credentials' })).id;
   const unused = 'projects/' + spare;
   await patch(unused + '/status', { isActive: false });
   await post(unused + '/passwords', body, 409);
@@ -165,9 +166,9 @@ module.exports = async function passwordApi({
   await get(root + '/password-audit-logs', 403, token);
   await get(other, 403, token);
   await get(item, 200, token);
-  await post(item + '/reveal', {}, 403, token);
+  await post(item + '/reveal/request-otp', {}, 403, token);
   await grant(['project.passwords.view', 'project.passwords.reveal']);
-  await post(other + '/' + id + '/reveal', {}, 403, token);
+  await post(other + '/' + id + '/reveal/request-otp', {}, 403, token);
   await api('PUT', path + '/projects', 200, admin, { projectIds: [] });
   await get(cats + '/dropdown', 403, token);
   await get(item, 403, token);
@@ -183,8 +184,8 @@ module.exports = async function passwordApi({
   await get(other + '/' + id, 404);
   await get(url + '?sortBy=password', 400);
   const d = await get(item);
-  assert.equal(d.accessGivenTo.length, 2);
-  assert.equal(d.forwardedTo.length, 2);
+  assert.equal(d.accessGivenTo.length, 1);
+  assert.equal(d.forwardedTo, undefined);
   assert.equal(d.passwordMasked, '********');
   assert.ok(!JSON.stringify(d).includes(password) && !('passwordIv' in d));
   for (const filter of [
@@ -209,7 +210,6 @@ module.exports = async function passwordApi({
     accessAs: 'Owner',
     twoFactorStatus: 'ENABLED',
     accessGivenTo: [],
-    forwardedTo: [{ externalName: 'Updated' }],
   });
   assert.equal((await get(category + '/usage')).totalDependencies, 0);
   assert.equal((await get(item)).accessGivenTo.length, 0);
@@ -217,24 +217,29 @@ module.exports = async function passwordApi({
   assert.equal((await encrypted()).encryptedPassword, first.encryptedPassword);
   const auth = { currentPassword },
     reveal = item + '/reveal';
-  await post(reveal, auth, 401, null);
-  await post(other + '/' + id + '/reveal', auth, 404);
-  await post(reveal, {}, 403);
-  await post(reveal, { currentPassword: 'wrong' }, 403);
+  await post(reveal, auth, 404);
+  await patch(item, { accessGivenTo: [{ userId: me.id }] });
+  const verify = async () => {
+    const { challengeId } = await post(reveal + '/request-otp', {}, 200);
+    return raw('POST', reveal + '/verify-otp', {
+      challengeId,
+      otp: sent.at(-1).text.match(/\b[0-9]{6}\b/)[0],
+    });
+  };
   await patch(item + '/password', { newPassword: 'dummy' }, 403);
   await del(item, 403, {});
   const check = async (expected) => {
-    const r = await raw('POST', reveal, auth);
+    const r = await verify();
     assert.equal(r.status, 200);
     assert.equal(r.headers.get('cache-control'), 'no-store');
     assert.equal(r.headers.get('pragma'), 'no-cache');
     assert.ok((await r.json()).data.password === expected);
   };
   await check(password);
-  await post(reveal, {}, 403);
+
   await patch(item, { comments: 'Only this changes' });
   assert.equal((await get(item)).accessAs, 'Owner');
-  assert.equal((await get(item)).forwardedTo.length, 1);
+  assert.equal((await get(item)).forwardedTo, undefined);
   const replacement = crypto.randomUUID();
   await patch(item + '/password', { ...auth, newPassword: replacement });
   await check(replacement);
@@ -243,7 +248,7 @@ module.exports = async function passwordApi({
   assert.ok(second.passwordUpdatedAt > first.passwordUpdatedAt);
   assert.equal(second.categoryId, target);
   await repo.update(id, { passwordAuthTag: 'AAAAAAAAAAAAAAAAAAAAAA==' });
-  await post(reveal, auth, 503);
+  assert.equal((await verify()).status, 503);
   await get(item);
   await repo.update(id, { passwordAuthTag: second.passwordAuthTag });
   await source.query(
@@ -253,7 +258,7 @@ module.exports = async function passwordApi({
     await patch(item + '/status', { isActive: false });
     await patch(item + '/status', { isActive: true }, 500);
     assert.equal((await get(item)).isActive, false);
-    await post(reveal, auth, 409);
+    await post(reveal + '/request-otp', {}, 409);
     await del(cats + '/' + target, 409);
   } finally {
     await source.query('ALTER TABLE password_audit_logs DROP CONSTRAINT test_audit_failure');
@@ -263,7 +268,7 @@ module.exports = async function passwordApi({
     "ALTER TABLE password_audit_logs WITH NOCHECK ADD CONSTRAINT test_reveal_failure CHECK (action <> 'PASSWORD_REVEALED')",
   );
   try {
-    await post(reveal, auth, 500);
+    assert.equal((await verify()).status, 500);
   } finally {
     await source.query('ALTER TABLE password_audit_logs DROP CONSTRAINT test_reveal_failure');
   }
@@ -306,8 +311,7 @@ module.exports = async function passwordApi({
     ).length,
     1,
   );
-  for (let i = 0; i < 11; i++) if ((await raw('POST', reveal, {})).status === 429) break;
-  await post(reveal, auth, 429);
+
   const denials = await source
     .getRepository('PasswordAudit')
     .findBy({ action: 'PASSWORD_REVEAL_DENIED' });

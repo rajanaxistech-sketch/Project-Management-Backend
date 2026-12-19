@@ -1,3 +1,5 @@
+import { WorkspaceV71798156800000, preflight } from './v7-upgrade';
+import { initialCompany } from '../config/env';
 import { PasswordCategoryV61798070400000 } from './password-category-upgrade';
 import { ProjectMaster1797552000000 } from './migrations/mssql/1797552000000-ProjectMaster';
 import { backfillTracker } from './tracker-upgrade';
@@ -5,6 +7,15 @@ import { source } from './data-source';
 import { run } from './command';
 import { APP_ENV, local } from '../config/env';
 void run(async () => {
+  if (process.argv.includes('--preflight')) {
+    const runner = source.createQueryRunner();
+    try {
+      await preflight(runner);
+    } finally {
+      await runner.release();
+    }
+    return;
+  }
   if (local?.LOCAL_DB_SYNCHRONIZE) {
     if (!['localhost', '127.0.0.1', '::1'].includes(local.LOCAL_DB_HOST))
       throw Error('Synchronization requires loopback');
@@ -18,6 +29,19 @@ void run(async () => {
       throw Error(
         'Unexpected tables or migration history. Review database before synchronization.',
       );
+    if (!existing.some((t) => t.name === 'companies')) initialCompany();
+    if (
+      existing.some((t) => t.name === 'projects') &&
+      !existing.some((t) => t.name === 'companies') &&
+      existing.some((t) => t.name === 'action_retask_requests')
+    ) {
+      const runner = source.createQueryRunner();
+      try {
+        await preflight(runner);
+      } finally {
+        await runner.release();
+      }
+    }
     if (existing.some((t) => t.name === 'password_categories'))
       await source.transaction((m) => new PasswordCategoryV61798070400000().up(m.queryRunner!));
     // Apply the reviewed widening in place. Never let sync drop/recreate the name column.
@@ -48,6 +72,11 @@ void run(async () => {
           await backfillTracker(m.queryRunner!);
         });
     }
+    if (
+      existing.some((t) => t.name === 'projects') &&
+      !existing.some((t) => t.name === 'companies')
+    )
+      await source.transaction((m) => new WorkspaceV71798156800000().up(m.queryRunner!));
     const diff = await source.driver.createSchemaBuilder().log();
     if (
       diff.upQueries.some((q) =>

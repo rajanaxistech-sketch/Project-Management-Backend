@@ -1,19 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import { EntityManager } from 'typeorm';
+import { PasswordGrant, PasswordChallenge } from '../entities/access-grant.entity';
+import { EntityManager, In, IsNull } from 'typeorm';
 import { source } from '../database/data-source';
 import { Access, Policy } from '../interfaces/access.interface';
-import {
-  ProjectPassword as Credential,
-  PasswordRecipient as Recipient,
-  PasswordAudit,
-} from '../entities/password.entity';
+import { ProjectPassword as Credential, PasswordAudit } from '../entities/password.entity';
 import { Create, Metadata, Query, AuditQuery } from '../validators/password.validator';
 import { ApiError } from '../utils/api-error';
 import { verifyPassword } from '../utils/password';
 import { adminWrite } from './access.service';
 import { lockActiveProjects } from './project.service';
 import { findCategory, requireLink } from './password-category.service';
-import { encryptCredential, decryptCredential } from './password-encryption.service';
+import { encryptCredential } from './password-encryption.service';
 import { lockAccount } from '../repositories/user.repository';
 import {
   credential,
@@ -29,7 +26,19 @@ export function checkProject(a: Access, projectId: string) {
   if (!project) throw new ApiError(403, 'Project access denied.', 'PROJECT_ACCESS_DENIED');
   return project;
 }
-function dto(a: Access, p: Credential) {
+export function manager(a: Access) {
+  return a.isSuperAdmin || a.permissions.includes(menu + 'manage_access');
+}
+export async function requireGrant(m: EntityManager, a: Access, passwordId: string) {
+  const grant = await m.findOneBy(PasswordGrant, {
+    passwordId,
+    userId: a.account.id,
+    revokedAt: IsNull(),
+  });
+  if (!grant) throw new ApiError(403, 'Credential access denied', 'PASSWORD_ACCESS_DENIED');
+  return grant;
+}
+function dto(a: Access, p: Credential, granted: boolean) {
   const {
     id,
     projectId,
@@ -61,45 +70,60 @@ function dto(a: Access, p: Credential) {
     passwordMasked: '********',
     canEdit: allowed('edit'),
     canDelete: allowed('delete'),
-    canReveal: isActive && allowed('reveal'),
+    canReveal: granted && isActive && allowed('reveal'),
     canChangeStatus: allowed('change_status'),
   };
 }
 export async function list(a: Access, projectId: string, q: Query) {
-  const [rows, total] = await credentials(projectId, q);
+  const [rows, total] = await credentials(projectId, q, manager(a) ? undefined : a.account.id);
+  const grants = rows.length
+    ? await source.manager.findBy(PasswordGrant, {
+        passwordId: In(rows.map((r) => r.id)),
+        revokedAt: IsNull(),
+        ...(!manager(a) ? { userId: a.account.id } : {}),
+      })
+    : [];
   return {
     total,
-    data: rows.map((p, i) => ({ ...dto(a, p), srNo: (q.page - 1) * q.limit + i + 1 })),
+    data: rows.map((p, i) => ({
+      ...dto(
+        a,
+        p,
+        grants.some((g) => g.passwordId === p.id && g.userId === a.account.id),
+      ),
+      accessGivenTo: grants.filter((g) => g.passwordId === p.id).map((g) => ({ userId: g.userId })),
+      srNo: (q.page - 1) * q.limit + i + 1,
+    })),
   };
 }
 export async function details(a: Access, projectId: string, id: string) {
+  if (!manager(a)) await requireGrant(source.manager, a, id);
   const p = await credential(source.manager, projectId, id, 'read');
-  const recipients = await source.manager.findBy(Recipient, { passwordId: p.id });
+  const recipients = await source.manager.findBy(PasswordGrant, {
+    passwordId: id,
+    revokedAt: IsNull(),
+    ...(!manager(a) ? { userId: a.account.id } : {}),
+  });
   const userMap = await resolveUsers(source.manager, [
     p.createdBy,
     p.updatedBy,
     ...recipients.map((r) => r.userId),
   ]);
-  const group = (type: string) =>
-    recipients
-      .filter((r) => r.recipientType === type)
-      .map((r) => {
-        if (!r.userId) return { externalName: r.externalName };
-        const user = userMap.get(r.userId.toLowerCase());
-        return user
-          ? { userId: r.userId, name: user.name, email: user.email }
-          : { userId: r.userId };
-      });
   return {
-    ...dto(a, p),
+    ...dto(
+      a,
+      p,
+      recipients.some((g) => g.userId === a.account.id),
+    ),
     project: checkProject(a, projectId),
     comments: p.comments,
     createdBy: p.createdBy,
-    createdByUser: p.createdBy ? (userMap.get(p.createdBy.toLowerCase()) ?? null) : null,
+    createdByUser:
+      manager(a) && p.createdBy ? (userMap.get(p.createdBy.toLowerCase()) ?? null) : null,
     updatedBy: p.updatedBy,
-    updatedByUser: p.updatedBy ? (userMap.get(p.updatedBy.toLowerCase()) ?? null) : null,
-    accessGivenTo: group('ACCESS_GIVEN_TO'),
-    forwardedTo: group('FORWARDED_TO'),
+    updatedByUser:
+      manager(a) && p.updatedBy ? (userMap.get(p.updatedBy.toLowerCase()) ?? null) : null,
+    accessGivenTo: recipients.map((r) => ({ userId: r.userId, name: userMap.get(r.userId)?.name })),
   };
 }
 export async function users(projectId: string) {
@@ -108,47 +132,52 @@ export async function users(projectId: string) {
     displayName: u.name,
   }));
 }
-export async function history(projectId: string, id: string | undefined, q: AuditQuery) {
+export async function history(a: Access, projectId: string, id: string | undefined, q: AuditQuery) {
+  if (id && !manager(a)) await requireGrant(source.manager, a, id);
   if (id) await credential(source.manager, projectId, id, 'history');
-  return auditPage(projectId, id ? { ...q, passwordId: id } : q);
+  return auditPage(
+    projectId,
+    id ? { ...q, passwordId: id } : q,
+    manager(a) ? undefined : a.account.id,
+  );
 }
 async function recipients(m: EntityManager, p: Credential, input: Metadata, createdBy: string) {
-  const counts: Record<string, number> = {};
-  const ids = [
-    ...new Set(
-      [...(input.accessGivenTo ?? []), ...(input.forwardedTo ?? [])].flatMap((r) =>
-        'userId' in r ? [r.userId] : [],
-      ),
-    ),
-  ];
+  if (!input.accessGivenTo) return {};
+  const ids = input.accessGivenTo.map((r) => r.userId);
   if (
     ids.length &&
-    (await projectUsers(m, p.projectId).andWhere('u.id IN (:...ids)', { ids }).getMany()).length !==
+    (await projectUsers(m, p.projectId).andWhere('u.id IN (:...ids)', { ids }).getCount()) !==
       ids.length
   )
-    throw new ApiError(400, 'Invalid project recipient.', 'INVALID_RECIPIENT');
-  for (const key of ['accessGivenTo', 'forwardedTo'] as const) {
-    const rows = input[key];
-    if (!rows) continue;
-    const group = {
-      passwordId: p.id,
-      recipientType: key === 'accessGivenTo' ? 'ACCESS_GIVEN_TO' : 'FORWARDED_TO',
-    };
-    await m.delete(Recipient, group);
-    if (rows.length)
-      await m.insert(
-        Recipient,
-        rows.map((r) => ({ ...group, ...r, createdBy })),
-      );
-    counts[key] = rows.length;
+    throw new ApiError(400, 'Invalid project recipient', 'INVALID_ACCESS_RECIPIENT');
+  const passwordId = p.id,
+    old = await m.findBy(PasswordGrant, { passwordId, revokedAt: IsNull() });
+  const removed = old.filter((g) => !ids.includes(g.userId)).map((g) => g.id);
+  if (removed.length) {
+    await m.update(
+      PasswordGrant,
+      { id: In(removed) },
+      { revokedBy: createdBy, revokedAt: new Date() },
+    );
+    await m.update(
+      PasswordChallenge,
+      { grantId: In(removed), usedAt: IsNull() },
+      { invalidatedAt: new Date() },
+    );
   }
-  return counts;
+  const added = ids.filter((id) => !old.some((g) => g.userId === id));
+  if (added.length)
+    await m.insert(
+      PasswordGrant,
+      added.map((userId) => ({ passwordId, userId, createdBy })),
+    );
+  return { accessGivenTo: ids.length } as Record<string, number>;
 }
 type Operation =
   | { kind: 'create'; body: Create }
   | { kind: 'edit'; body: Metadata }
   | { kind: 'status'; body: { isActive: boolean } }
-  | { kind: 'delete' | 'reveal'; body: { currentPassword: string } }
+  | { kind: 'delete'; body: { currentPassword: string } }
   | { kind: 'replace'; body: { currentPassword: string; newPassword: string } };
 export function write(
   a: Access,
@@ -171,7 +200,10 @@ export function write(
     const p =
       op.kind === 'create'
         ? m.create(Credential, { id: randomUUID(), projectId, createdBy: actor, isActive: true })
-        : await credential(m, projectId, id!, op.kind === 'reveal' ? 'reveal' : 'write');
+        : await credential(m, projectId, id!, 'write');
+    if (op.kind !== 'create' && !manager(current)) await requireGrant(m, current, p.id);
+    if ((op.kind === 'create' || op.kind === 'edit') && op.body.accessGivenTo && !manager(current))
+      throw new ApiError(403, 'Access manager required', 'PASSWORD_ACCESS_DENIED');
     if (category && category.id !== p.categoryId) requireLink(category);
     const log = (action: string, changedFields: string[] = [], counts?: Record<string, number>) =>
       m.insert(PasswordAudit, {
@@ -182,7 +214,7 @@ export function write(
         changedFields,
         counts,
       });
-    if (op.kind === 'reveal' || op.kind === 'replace' || op.kind === 'delete') {
+    if (op.kind === 'replace' || op.kind === 'delete') {
       const user = await lockAccount(m, actor);
       if (
         !user ||
@@ -191,12 +223,12 @@ export function write(
       )
         throw new ApiError(403, 'Verify your login password.', 'REAUTHENTICATION_REQUIRED');
     }
-    if (op.kind === 'reveal') {
-      if (!p.isActive) throw new ApiError(409, 'Credential inactive.', 'PASSWORD_INACTIVE');
-      const password = decryptCredential(p);
-      await log('PASSWORD_REVEALED');
-      return { id: p.id, password };
-    }
+    if (['replace', 'delete', 'status'].includes(op.kind))
+      await m.update(
+        PasswordChallenge,
+        { passwordId: p.id, usedAt: IsNull() },
+        { invalidatedAt: new Date() },
+      );
     if (op.kind === 'create' || op.kind === 'edit') {
       const { username, accessAs, comments, twoFactorStatus } = op.body;
       const fields = { username, categoryId, accessAs, comments, twoFactorStatus };
@@ -213,7 +245,7 @@ export function write(
           passwordUpdatedAt: new Date(),
         });
         await log('PASSWORD_CREATED', changed);
-      } else if (changed.length || op.body.accessGivenTo || op.body.forwardedTo) {
+      } else if (changed.length || op.body.accessGivenTo) {
         await m.update(Credential, { id: p.id, projectId }, { ...fields, updatedBy: actor });
         if (changed.length) await log('PASSWORD_METADATA_UPDATED', changed);
         if (changed.includes('categoryId')) await log('PASSWORD_CATEGORY_CHANGED', ['categoryId']);

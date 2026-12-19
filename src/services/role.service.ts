@@ -1,3 +1,4 @@
+import { PasswordChallenge } from '../entities/access-grant.entity';
 import { In } from 'typeorm';
 import { source } from '../database/data-source';
 import { Role } from '../entities/role.entity';
@@ -69,6 +70,22 @@ export function change(
       role.name = input.name;
     }
     if (input.description !== undefined) role.description = input.description;
+    if (
+      input.isActive === false ||
+      (input.permissionKeys &&
+        (!input.permissionKeys.includes('project.passwords.view') ||
+          !input.permissionKeys.includes('project.passwords.reveal')))
+    ) {
+      await m
+        .createQueryBuilder()
+        .update(PasswordChallenge)
+        .set({ invalidatedAt: new Date() })
+        .where(
+          'used_at IS NULL AND invalidated_at IS NULL AND user_id IN (SELECT id FROM users WHERE role_id=:id)',
+          { id: role.id },
+        )
+        .execute();
+    }
     if (input.isActive === false && role.isActive) {
       await m.increment(User, { role: { id: role.id } }, 'tokenVersion', 1);
       await m
@@ -87,7 +104,13 @@ export function change(
       const keys = input.permissionKeys;
       const selected = a.catalog.filter((p) => keys.includes(p.key));
       if (selected.length !== keys.length) throw new ApiError(400, 'Unknown permission');
-      if (keys.some((k) => k === PROJECT_ASSIGN || !a.permissions.includes(k))) deny();
+      if (
+        keys.some(
+          (k) =>
+            k === PROJECT_ASSIGN || k === 'settings.companies.view' || !a.permissions.includes(k),
+        )
+      )
+        deny();
       const current = await m.findBy(RolePermission, { roleId: role.id });
       const removed = current.filter((x) => !selected.some((p) => p.id === x.permissionId));
       if (removed.length)

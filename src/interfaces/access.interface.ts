@@ -5,7 +5,12 @@ export interface Access {
   isSuperAdmin: boolean;
   catalog: Permission[];
   permissions: string[];
-  projects: { id: string; name: string }[];
+  projects: {
+    id: string;
+    name: string;
+    companyId: string;
+    company: { id: string; name: string };
+  }[];
 }
 export interface Policy {
   all?: string[];

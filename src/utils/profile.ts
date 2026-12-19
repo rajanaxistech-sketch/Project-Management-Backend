@@ -14,6 +14,8 @@ export function roleInfo({
 export function publicUser({
   id,
   name,
+  companyId,
+  restrictProjects,
   firstName,
   lastName,
   mobileNumber,
@@ -27,6 +29,8 @@ export function publicUser({
   return {
     id,
     name,
+    companyId,
+    restrictProjects,
     firstName,
     lastName,
     mobileNumber,

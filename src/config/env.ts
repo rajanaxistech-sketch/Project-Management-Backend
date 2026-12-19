@@ -122,6 +122,7 @@ export function mailConfig() {
     !file.SMTP_HOST &&
     !file.SMTP_USER &&
     !file.SMTP_PASSWORD &&
+    !file.MAIL_FROM_ADDRESS &&
     !file.EMAIL_FROM
   )
     return null;
@@ -132,8 +133,9 @@ export function mailConfig() {
       SMTP_USER: required,
       SMTP_PASSWORD: z.string().min(1),
       EMAIL_FROM: z.email(),
+      SMTP_SECURE: flag.optional(),
     }),
-    file,
+    { ...file, EMAIL_FROM: file.MAIL_FROM_ADDRESS || file.EMAIL_FROM },
   );
 }
 export function adminConfig() {
@@ -171,3 +173,43 @@ export const storage = validate(
   }),
   { ...file, ...process.env },
 );
+
+export const settings = { ...file, ...process.env };
+export function initialCompany() {
+  const name = settings.INITIAL_COMPANY_NAME?.trim().replace(/\s+/g, ' ');
+  if (!name || name.length < 2 || name.length > 200)
+    throw Error(
+      'Set INITIAL_COMPANY_NAME to the verified company name before migration or seeding',
+    );
+  return name;
+}
+
+export const otpConfig = validate(
+  z.object({
+    PASSWORD_OTP_LENGTH: z.coerce.number().int().min(6).max(10).default(6),
+    PASSWORD_OTP_EXPIRY_SECONDS: positive(300, 900),
+    PASSWORD_OTP_RESEND_SECONDS: positive(60, 900),
+    PASSWORD_OTP_MAX_ATTEMPTS: positive(5, 10),
+    PASSWORD_OTP_WINDOW_LIMIT: positive(10, 100),
+    PASSWORD_OTP_IP_LIMIT: positive(50, 1000),
+  }),
+  settings,
+);
+export function otpSecret() {
+  const key = settings.PASSWORD_OTP_SECRET;
+  if (
+    !key ||
+    key.trim().length < 32 ||
+    [
+      file.JWT_SECRET,
+      db.DB_PASSWORD,
+      file.SMTP_PASSWORD,
+      file.ADMIN_PASSWORD,
+      ...Object.entries(settings)
+        .filter(([k]) => k.startsWith('PASSWORD_ENCRYPTION_KEY_'))
+        .map(([, v]) => v),
+    ].includes(key)
+  )
+    return;
+  return key;
+}

@@ -1,4 +1,7 @@
 import 'reflect-metadata';
+import * as work from '../entities/work.entity';
+import * as grants from '../entities/access-grant.entity';
+import { Company } from '../entities/company.entity';
 import { DataSource } from 'typeorm';
 import { db, mssql } from '../config/env';
 import { Role } from '../entities/role.entity';
@@ -39,8 +42,11 @@ export const source = new DataSource({
   password: db.DB_PASSWORD,
   database: db.DB_NAME,
   entities: [
+    Company,
+    ...Object.values(work),
+    ...Object.values(grants),
     ...Object.values(documents),
-    ...Object.values(tracker),
+    ...Object.values(tracker).filter((e) => typeof e === 'function'),
     ContentCalendar,
     ...Object.values(passwordEntities),
     MenuModule,

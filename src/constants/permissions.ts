@@ -24,6 +24,22 @@ export const catalog: MenuGroup[] = [
     icon: 'Briefcase',
     children: [
       {
+        key: 'project.dashboard',
+        label: 'Dashboard',
+        icon: 'ChartBar',
+        routePath: '/project/dashboard',
+        dataScope: 'PROJECT',
+        actions: ['view', 'employee'],
+      },
+      {
+        key: 'project.approvals',
+        label: 'Approvals',
+        icon: 'Check',
+        routePath: '/project/approvals',
+        dataScope: 'PROJECT',
+        actions: ['view', 'submit', 'review'],
+      },
+      {
         key: 'settings.password_categories',
         label: 'Password Category Management',
         icon: 'Tag',
@@ -37,7 +53,7 @@ export const catalog: MenuGroup[] = [
         icon: 'Key',
         routePath: '/project/passwords',
         dataScope: 'PROJECT',
-        actions: [...standard, 'reveal', 'copy'],
+        actions: [...standard, 'reveal', 'copy', 'manage_access'],
       },
       {
         key: 'project.content_calendar',
@@ -70,6 +86,14 @@ export const catalog: MenuGroup[] = [
     label: 'Settings Master',
     icon: 'SlidersHorizontal',
     children: [
+      {
+        key: 'settings.companies',
+        label: 'Company Master',
+        icon: 'Buildings',
+        routePath: '/settings/companies',
+        dataScope: 'GLOBAL',
+        actions: ['view'],
+      },
       {
         key: 'settings.roles',
         label: 'Role Management',

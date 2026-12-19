@@ -1,3 +1,4 @@
+import { settings } from '../config/env';
 import Handlebars from 'handlebars';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -18,9 +19,14 @@ export function renderEmail(template: Email['template'], context: Email['context
 }
 export async function sendEmail(mail: Email) {
   if (!transport) return;
-  const appName = (await getSetting('APP_NAME')) ?? 'Project Management System';
+  const appName =
+    settings.APP_NAME ??
+    mail.context.appName?.toString() ??
+    (await getSetting('APP_NAME')) ??
+    'Project Management System';
   const html = renderEmail(mail.template, { ...mail.context, appName });
-  await transport.sendMail({
+  return transport.sendMail({
+    text: mail.text,
     from: sender,
     to: mail.to,
     subject: mail.subject,

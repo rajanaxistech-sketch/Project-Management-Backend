@@ -35,6 +35,7 @@ export function lockAccount(m: EntityManager, id: string) {
 export function scopedUsers(a: Access) {
   const query = repo.createQueryBuilder('u').innerJoinAndSelect('u.role', 'role');
   if (!a.isSuperAdmin) {
+    query.andWhere('u.companyId IS NULL');
     query.andWhere('role.isSystemRole=:system', { system: false });
     const ids = a.projects.map((p) => p.id);
     query.andWhere(

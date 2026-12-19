@@ -34,7 +34,12 @@ const estimatedHours = z
   .nonnegative()
   .max(99999999.99)
   .refine((n) => /^\d+(\.\d{1,2})?$/.test(String(n)), 'Use at most two decimal places.');
-const assignment = { assignedTo: uuid, estimatedHours, dueDate: date, priority: z.enum(Priority) };
+const assignment = {
+  assignedTo: uuid,
+  estimatedHours: estimatedHours.positive(),
+  dueDate: date,
+  priority: z.enum(Priority),
+};
 const reason = text(2000);
 const status = z.enum(Status);
 export const settings = z.strictObject({ trackerName: text(255).min(2), trackerOwnerId: uuid });

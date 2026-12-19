@@ -1,3 +1,4 @@
+import { Approval, ActionWorkLog } from '../entities/work.entity';
 import { DocumentFile, DocumentFolder } from '../entities/document.entity';
 import { ActionTrackerItem } from '../entities/action-tracker.entity';
 import { EntityManager } from 'typeorm';
@@ -12,7 +13,14 @@ type Dependency = (m: EntityManager, ids: string[], detailed: boolean) => Promis
 // Register each business relationship here. Include historical rows.
 
 const grouped =
-  (entity: typeof PasswordCategory | typeof DocumentFolder | typeof DocumentFile): Dependency =>
+  (
+    entity:
+      | typeof PasswordCategory
+      | typeof DocumentFolder
+      | typeof DocumentFile
+      | typeof Approval
+      | typeof ActionWorkLog,
+  ): Dependency =>
   (m, ids, detailed) =>
     m
       .createQueryBuilder(entity, 'd')
@@ -23,6 +31,8 @@ const grouped =
       .groupBy('d.projectId')
       .getRawMany();
 const sources: Record<string, Dependency> = {
+  approvals: grouped(Approval),
+  workLogs: grouped(ActionWorkLog),
   passwordCategories: grouped(PasswordCategory),
   documentFiles: grouped(DocumentFile),
   documentFolders: grouped(DocumentFolder),

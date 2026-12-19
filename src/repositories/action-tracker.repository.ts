@@ -84,7 +84,7 @@ export async function settings(m: EntityManager, p: ProjectInfo) {
     trackerOwner: row?.trackerOwner ?? null,
   };
 }
-function scope(c: Context) {
+export function scope(c: Context) {
   return c.admin
     ? '1=1'
     : c.client

@@ -22,9 +22,18 @@ router.get('/projects/dropdown', auth, c.dropdown);
 const admin = Router();
 admin.use(auth, permit(master));
 admin.get('/', validate(v.list, 'query'), c.list);
-admin.post('/', name, c.create);
+admin.post(
+  '/',
+  (req, res, next) =>
+    validate(v.create, 'body', req.body?.companyId ? 'INVALID_PROJECT_NAME' : 'COMPANY_REQUIRED')(
+      req,
+      res,
+      next,
+    ),
+  c.create,
+);
 admin.get('/:id', id, c.details);
-admin.get('/:id/usage', id, c.usage);
+admin.get('/:id/usage', permit({ superOnly: true }), id, c.usage);
 admin.patch('/:id', id, name, c.change);
 admin.patch('/:id/status', id, validate(v.status, 'body', 'INVALID_PROJECT_STATUS'), c.change);
 admin.delete('/:id', id, c.change);

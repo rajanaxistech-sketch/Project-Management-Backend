@@ -68,6 +68,8 @@ export async function mutate(
   }
   const [first] = rows;
   if (action.kind === 'status') {
+    if (rows.some((c) => c.status === 'PUBLISHED'))
+      throw new ApiError(409, 'Published status is locked.', 'PUBLISHED_CONTENT_STATUS_RESTRICTED');
     const { status, publishedAt } = action.value;
     const ids = rows.map((c) => c.id);
     if (ids.length)

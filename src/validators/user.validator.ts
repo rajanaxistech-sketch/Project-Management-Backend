@@ -2,12 +2,19 @@ import { z } from 'zod';
 import { email, password, uuid, listFields, unique } from './common.validator';
 const name = z.string().trim().min(1).max(100);
 export const status = z.strictObject({ isActive: z.boolean() });
-export const role = z.strictObject({ roleId: uuid });
+export const company = z.strictObject({ companyId: uuid });
+export const role = z.strictObject({ roleId: uuid, companyId: uuid.optional() });
 export const projects = z.strictObject({
   projectIds: z.array(uuid).max(1000).refine(unique, 'Duplicate project'),
 });
 export const reset = z.strictObject({ newPassword: password });
-export const create = z.strictObject({ name, email, roleId: uuid, password });
+export const create = z.strictObject({
+  name,
+  email,
+  roleId: uuid,
+  password,
+  companyId: uuid.optional(),
+});
 export const edit = create
   .omit({ password: true })
   .partial()
@@ -26,16 +33,18 @@ export const profile = details
   .refine((x) => Object.keys(x).length > 0, 'Provide a field to update');
 export const newAccount = details.extend({
   email,
+  companyId: uuid.optional(),
   password,
   roleId: uuid,
   projectIds: projects.shape.projectIds.optional(),
 });
 export const update = details
-  .extend({ email })
+  .extend({ email, companyId: uuid })
   .partial()
   .refine((x) => Object.keys(x).length > 0, 'Provide a field to update');
 export const list = z.strictObject({
   ...listFields,
+  companyId: uuid.optional(),
   roleId: uuid.optional(),
   projectId: uuid.optional(),
   sortBy: z.enum(['name', 'email', 'createdAt', 'updatedAt']).default('createdAt'),

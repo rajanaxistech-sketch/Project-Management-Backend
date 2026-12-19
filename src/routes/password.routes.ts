@@ -1,3 +1,8 @@
+import { createHash } from 'node:crypto';
+import { otpConfig } from '../config/env';
+import { reveal } from '../services/reveal.service';
+import { ok } from '../utils/api-response';
+import { uuid } from '../validators/common.validator';
 import { Router, RequestHandler, ErrorRequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
@@ -25,6 +30,8 @@ const secure: RequestHandler = (req, res, next) => {
 const body =
   (schema: z.ZodType): RequestHandler =>
   (req, res, next) => {
+    if (req.body && Object.hasOwn(req.body, 'forwardedTo'))
+      throw new ApiError(400, 'Forwarded To has been removed', 'FORWARDED_TO_REMOVED');
     const result = schema.safeParse(req.body ?? {});
     if (!result.success) {
       const issue = result.error.issues[0];
@@ -56,8 +63,7 @@ const body =
         newPassword: 'PASSWORD',
         twoFactorStatus: 'TWO_FACTOR_STATUS',
         accessAs: 'ACCESS_TYPE',
-        accessGivenTo: 'RECIPIENT',
-        forwardedTo: 'RECIPIENT',
+        accessGivenTo: 'ACCESS_RECIPIENT',
       };
       if (field === 'currentPassword')
         throw new ApiError(403, 'Verify your login password.', 'REAUTHENTICATION_REQUIRED');
@@ -156,7 +162,7 @@ const denied =
     }
     next(err);
   };
-router.get(root + '/users/dropdown', ...guard(), query(z.strictObject({})), c.users);
+router.get(root + '/users/dropdown', ...guard('manage_access'), query(z.strictObject({})), c.users);
 router.get(
   root + '/password-audit-logs',
   ...guard(),
@@ -186,13 +192,53 @@ router.delete(
   c.change('delete'),
   denied('PASSWORD_DELETE_DENIED'),
 );
-router.post(
-  item + '/reveal',
-  ...guard('reveal', true),
-  perUser,
-  limit(true),
-  body(v.verify),
-  c.change('reveal'),
-  denied('PASSWORD_REVEAL_DENIED'),
-);
+router.get(item + '/access', ...guard(undefined, true), c.access);
+router.put(item + '/access', ...guard('manage_access', true), body(v.grants), c.change('edit'));
+const challenge = z.strictObject({ challengeId: uuid });
+const sessionLimit = rateLimit({
+  windowMs: 300000,
+  limit: otpConfig.PASSWORD_OTP_WINDOW_LIMIT,
+  keyGenerator: (req) => createHash('sha256').update(req.headers.authorization!).digest('hex'),
+  handler: (_req, _res, next) => next(new ApiError(429, 'Too many requests', 'OTP_RATE_LIMITED')),
+});
+const ipLimit = rateLimit({
+  windowMs: 300000,
+  limit: otpConfig.PASSWORD_OTP_IP_LIMIT,
+  handler: (_req, _res, next) => next(new ApiError(429, 'Too many requests', 'OTP_RATE_LIMITED')),
+});
+for (const [path, schema] of Object.entries({
+  'request-otp': z.strictObject({}),
+  'resend-otp': challenge,
+  'verify-otp': challenge.extend({
+    otp: z
+      .string()
+      .regex(/^[0-9]+$/)
+      .length(otpConfig.PASSWORD_OTP_LENGTH),
+  }),
+})) {
+  router.post(
+    item + '/reveal/' + path,
+    ...guard('reveal', true),
+    ipLimit,
+    ...(path === 'verify-otp' ? [] : [sessionLimit]),
+    body(schema),
+    async (req: import('express').Request, res: import('express').Response) => {
+      const { projectId, id } = res.locals.params;
+      const data = await reveal(
+        req.access!,
+        res.locals.policy,
+        projectId,
+        id,
+        req.headers.authorization!,
+        res.locals.body,
+      );
+      ok(
+        res,
+        path === 'verify-otp' ? 'Verified' : 'Verification code sent to your registered email.',
+        data,
+      );
+    },
+    denied('PASSWORD_REVEAL_DENIED'),
+  );
+}
 export default router;

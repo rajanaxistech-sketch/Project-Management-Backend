@@ -1,3 +1,5 @@
+import { effective } from '../services/user.service';
+import { ok } from '../utils/api-response';
 import { Router } from 'express';
 import { auth } from '../middlewares/auth.middleware';
 import { permit } from '../middlewares/permission.middleware';
@@ -31,6 +33,26 @@ router.delete('/:id', guard('delete'), id, c.edit('delete'));
 export default router;
 export const legacy = Router();
 const admin = [auth, permit({ superOnly: true })];
+for (const [r, path] of [
+  [router, '/:id'],
+  [legacy, '/users/:id'],
+] as const) {
+  r.patch(
+    path + '/company',
+    auth,
+    permit({ superOnly: true, all: ['settings.users.edit'] }),
+    id,
+    validate(v.company),
+    c.edit(),
+  );
+  r.get(
+    path + '/access',
+    auth,
+    permit({ superOnly: true, all: ['settings.users.view'] }),
+    id,
+    async (_req, res) => ok(res, 'Effective access', await effective(res.locals.params.id)),
+  );
+}
 legacy.get('/roles', ...admin, roles);
 legacy.get(
   '/users',

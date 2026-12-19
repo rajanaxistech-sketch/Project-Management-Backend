@@ -1,6 +1,6 @@
 # Project Management API
 
-Phase 1 covers authentication, Settings Master roles, users, Project Master and project membership. All HTTP routes use `/api/v1`. The [implementation plan](IMPLEMENTATION_PLAN.md) describes the navigation model and HTTP routes.
+V7 adds company workspaces, explicit credential grants, mandatory email verification, work logs, approvals and reporting. Read [the upgrade instructions](#v7-upgrade) before starting. See the [66 API contracts](docs/v7-api.md) and [verification report](docs/v7-report.md).
 
 ## 1. Install and run locally
 
@@ -12,7 +12,7 @@ node -e "const fs=require('fs');for(const p of ['.env','env/.env.local'])if(!fs.
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-Set `APP_ENV=local` in `.env`. Fill `env/.env.local` using the keys below. Use a fresh random value for JWT_SECRET and a separate password for the first Super Admin. Quote dotenv values containing #. Real environment files are ignored by Git.
+Set `APP_ENV=local` in `.env`. Fill `env/.env.local` using the keys below. Set `INITIAL_COMPANY_NAME` to the verified name. Use a fresh random value for JWT_SECRET and a separate password for the first Super Admin. Quote dotenv values containing #. Real environment files are ignored by Git.
 
 ```sh
 npm run database
@@ -44,7 +44,7 @@ The root selector chooses exactly one file on startup and each CLI invocation. R
 
 - `npm run database` is the only setup command for the schema. Server startup and build never migrate, synchronize or seed. Local synchronization is limited to loopback. The CLI checks the schema diff before applying it and rejects destructive operations. Back up any populated database first.
 - For local migration mode, start with a separate empty database and set LOCAL_DB_SYNCHRONIZE=false. SQL Server migrations live under `src/database/migrations/mssql`. Generate changes against a local migration baseline using `npm run migration:generate -- ChangeName` and review the SQL. Synchronization leaves no migration history. Do not switch an existing synchronized database directly to migration mode.
-- Stage runs only the PostgreSQL migrations directly under `src/database/migrations`. Verify each migration and its rollback on an isolated PostgreSQL copy before deployment. Check for duplicate normalized names/emails and oversized historical values. Back up before applying the schema. The upgrade preserves IDs, existing account roles, display names, settings and hashes. It leaves ADMIN as an ordinary role. Choose a **new, unused** bootstrap email before the first upgrade, then explicitly review previous administrators and assign access. Existing ADMIN users do not automatically gain access to every project.
+- Stage uses the PostgreSQL migration tree by default or the mssql subdirectory for a SQL Server profile. Verify each migration and its rollback on an isolated PostgreSQL copy before deployment. Check for duplicate normalized names/emails and oversized historical values. Back up before applying the schema. The upgrade preserves IDs, existing account roles, display names, settings and hashes. It leaves ADMIN as an ordinary role. Choose a **new, unused** bootstrap email before the first upgrade, then explicitly review previous administrators and assign access. Existing ADMIN users do not automatically gain access to every project.
 - `npm run seeders` runs a separate locked transaction. It creates Super Admin, Project Manager, Graphic Designer, Developer, Client and the legacy MEMBER role. It also creates the menu and action catalog, Super Admin mappings, the first administrator, Healtheria, Cleopia Fragrances, APP_NAME and DEFAULT_PAGE_SIZE. Reruns preserve passwords, business role changes and assignments. A conflicting bootstrap email stops the transaction.
 - Source checkouts use ts-node. Compiled releases use dist and the same CLI wrapper. Review both drivers when changing a mapped column or SQL expression.
 
@@ -60,7 +60,7 @@ Super Admin has implicit access to all active projects. Only Super Admin can use
 
 ### Project Master
 
-This global Settings Master menu needs no selected project. **Review existing grants before rollout.** The single menu key `settings.projects.view` grants full administration, including deletion of unused projects. Legacy placeholder actions are ignored. Super Admin receives access through the seeded catalog. Membership only permits selection. Delegated administrators can manage all projects but select only their assigned projects.
+Super Admin manages all projects. Delegated `settings.projects.view` grants listing, details and renaming for authorized active projects. Create, status, usage and deletion require Super Admin. Project membership remains independent of menu grants.
 
 After local setup in section 1, back up any populated database. Run `npm run database` for schema only, then `npm run seeders`. The schema command widens the original SQL Server name column in place on synchronized databases. Migration mode uses the selected engine's migration. Legacy repeated or surrounding spaces are normalized. Resolve collisions before retrying a failed upgrade.
 
@@ -70,7 +70,7 @@ Use bearer authentication with these paths under `/api/v1`. Administrative route
 
 | Method | Path | Operation |
 | --- | --- | --- |
-| POST | /projects | Create an active project with name only |
+| POST | /projects | Create an active project with companyId and name |
 | GET | /projects | List active and inactive projects |
 | GET | /projects/dropdown | Return active assigned IDs and names, or all active for Super Admin |
 | GET | /projects/:id | Read audit data and action flags |
@@ -79,13 +79,13 @@ Use bearer authentication with these paths under `/api/v1`. Administrative route
 | PATCH | /projects/:id/status | Set a strict boolean status. Repeats succeed |
 | DELETE | /projects/:id | Soft delete an unused project and record the actor |
 
-POST `{"name":"  Studio   North "}` returns HTTP 201. An abbreviated response follows.
+POST `{"companyId":"11111111-1111-4111-8111-111111111111","name":"  Studio   North "}` returns HTTP 201. An abbreviated response follows.
 
 ```json
 {"success":true,"message":"Project created successfully.","data":{"id":"cf3c623d-9106-45e3-a717-7693a959168e","name":"Studio North","isActive":true}}
 ```
 
-Names preserve case, Unicode letters and punctuation. Validation trims and collapses whitespace, rejects control characters and requires at least two characters. The maximum is 150 UTF-16 units for SQL Server compatibility. A case-insensitive SQL Server unique constraint and PostgreSQL's existing lower-case unique index reserve names even after deactivation or deletion. Both enforce canonical spacing.
+Names preserve case, Unicode letters and punctuation. Validation trims and collapses whitespace, rejects control characters and requires at least two characters. The maximum is 150 UTF-16 units for SQL Server compatibility. Both databases enforce normalized uniqueness within each company, including inactive and deleted names.
 
 Try `GET /api/v1/projects?page=1&limit=10&search=studio&isActive=true&sortBy=createdAt&sortOrder=DESC`. Pagination and sorting default to the values shown. Maximum limit is 100. Sorting also supports name, isActive and updatedAt with ID as a tie breaker. Search ignores case. The response includes pagination.totalRecords and pagination.totalPages.
 
@@ -390,9 +390,9 @@ For rotation, provision a fresh PASSWORD_ENCRYPTION_KEY_V2 on every server while
 
 ### Authorization and usage
 
-The existing permission catalog supplies settings.password_categories and project.passwords. Each needs view plus the applicable create, edit, delete, change_status or reveal action. Stored-password replacement requires edit. Only Super Admin gets the project category counts and project-wide audit feed. Project Master administrators see aggregate project dependencies. Password Management users may read the category dropdown. Other credential operations require an active project in the live assignment list or Super Admin access. Recipient tracking grants no permissions and sends no messages.
+The existing permission catalog supplies settings.password_categories and project.passwords. Each needs view plus the applicable create, edit, delete, change_status or reveal action. Stored-password replacement requires edit. Only Super Admin gets the project category counts and project-wide audit feed. Project Master administrators see aggregate project dependencies. Password Management users may read the category dropdown. Other credential operations require an active project in the live assignment list or Super Admin access. Access Given To is enforced. See the V7 policy below.
 
-Send a bearer token to the following paths under `/api/v1`. Each reveal, stored-password replacement and credential deletion requires the caller's own application login password in currentPassword, including for Super Admin. Verification applies only to that request. No reusable verification window or separate endpoint exists. Pass the JSON body through the proxy even for DELETE. Each process limits these operations collectively to 20 attempts per user per five minutes and reveals to 10 per credential per five minutes. Use a shared limiter before scaling across workers. Reveal returns data.password only after authentication, tag verification and audit commit. Responses prohibit caching. Replacement changes only the stored value.
+Use a bearer token under `/api/v1`. Replacement and deletion require currentPassword even for Super Admin. Pass the JSON body through the proxy for DELETE. Reveal requires the single-use email challenge described below.
 
 | Method | Path | Operation | Body fields |
 | --- | --- | --- | --- |
@@ -404,12 +404,14 @@ Send a bearer token to the following paths under `/api/v1`. Each reveal, stored-
 | PATCH | `/projects/:projectId/password-categories/:id/status` | Change Category Status | `isActive` |
 | GET | `/projects/:projectId/password-categories/dropdown` | Category Dropdown | — |
 | GET | `/projects/:projectId/password-categories/:id/usage` | Check Category Usage | — |
-| POST | `/projects/:projectId/passwords` | Create Credential | `categoryId`, `username`, `password`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo`, `forwardedTo` |
+| POST | `/projects/:projectId/passwords` | Create Credential | `categoryId`, `username`, `password`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo` |
 | GET | `/projects/:projectId/passwords` | Get All Credentials | — |
 | GET | `/projects/:projectId/passwords/:id` | Get Credential Details | — |
-| PATCH | `/projects/:projectId/passwords/:id` | Update Credential | `categoryId`, `username`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo`, `forwardedTo` |
+| PATCH | `/projects/:projectId/passwords/:id` | Update Credential | `categoryId`, `username`, `comments`, `twoFactorStatus`, `accessAs`, `accessGivenTo` |
 | DELETE | `/projects/:projectId/passwords/:id` | Delete Credential | `currentPassword` |
-| POST | `/projects/:projectId/passwords/:id/reveal` | Reveal Password | `currentPassword` |
+| POST | `/projects/:projectId/passwords/:id/reveal/request-otp` | Start verification | `{}` |
+| POST | `/projects/:projectId/passwords/:id/reveal/resend-otp` | Resend | `challengeId` |
+| POST | `/projects/:projectId/passwords/:id/reveal/verify-otp` | Reveal once | `challengeId`, `otp` |
 | PATCH | `/projects/:projectId/passwords/:id/password` | Change Stored Password | `currentPassword`, `newPassword` |
 | PATCH | `/projects/:projectId/passwords/:id/status` | Change Credential Status | `isActive` |
 | GET | `/projects/:projectId/passwords/:id/history` | Credential History | — |
@@ -418,7 +420,7 @@ Send a bearer token to the following paths under `/api/v1`. Each reveal, stored-
 
 Create requires categoryId, username and password. Other metadata is optional. Usernames are trimmed, case-sensitive and unique within each project and category for non-deleted rows. Passwords retain whitespace and Unicode, with 1–1024 code points. Category names use normalized spacing and case-insensitive uniqueness, including inactive and deleted names. Status requires a JSON boolean. Metadata edits preserve omitted fields. Send null to clear accessAs or comments. Keep passwords, OTPs, seeds and recovery codes out of all metadata. Two-factor status is ENABLED, DISABLED or UNKNOWN.
 
-Access and forwarding arrays each accept up to 100 distinct objects containing either an active project userId or an externalName up to 150 characters. Send [] to clear one group. The same person can appear in both groups. password_recipients tracks the current groups. Append-only password_audit_logs records actors, events, field names, timestamps and recipient counts. Denied sensitive operations omit project and credential references. Individual history remains accessible after soft deletion to authorized project users.
+Send up to 100 distinct registered userId objects in accessGivenTo. An empty array revokes all grants. The audit feed retains actor, timestamp and changed fields. Denied operations omit project and credential references.
 
 Lists accept page, limit (1–100), sortOrder, search and isActive. Categories sort by name, isActive, createdAt or updatedAt. Credentials add categoryId, twoFactorStatus and accessAs filters, search usernames and category names, and support sorting by username, category, accessAs, twoFactorStatus, isActive, passwordUpdatedAt, createdAt or updatedAt. Audit queries accept pagination and sortOrder. Project audit also filters by action, performedBy, passwordId and inclusive ISO datetime bounds from and to.
 
@@ -667,3 +669,76 @@ For every backend API addition, removal, rename or change to authentication, que
 | Updated application integration | `src/app.ts`, `src/database/data-source.ts`, `src/services/project-usage.service.ts`, `src/constants/permissions.ts`, `src/config/env.ts` |
 | Updated configuration | `.env.example`, `env/.env.local.example`, `env/.env.stage.example`, `.gitignore`, `package.json`, `package-lock.json` |
 | Updated tests and documentation | `tests/core.test.js`, `tests/project-api.js`, `README.md`, `postman/collection.json`, `postman/local.environment.json`, `postman/stage.environment.json` |
+
+## V7 upgrade
+
+Use [the endpoint index](docs/v7-api.md) for all 66 contracts, [Postman](postman/collection.json) and the linked Bash examples. UUIDs are strings. The existing settings user routes are preferred. The legacy /users aliases remain available to Super Admin. No UI changes are included.
+
+### Safe rollout
+
+1. Stop writes. Back up the database, encryption keys, environment, local storage or bucket references and matching application release. Test restoring the backup in isolation. Keep the V6 key versions available. Review the V6 prerequisites in section 10 if upgrading an older release.
+2. Copy the new settings from the example into the selected profile, preserving existing secrets. Set INITIAL_COMPANY_NAME to the verified owner of Healtheria and CleOpia or Cleopia Fragrances. Use PROJECT_COMPANY_MAP for other projects or overrides. Both map variables take JSON objects keyed by lowercase UUID with company display names as values. Include soft-deleted projects. Specify CLIENT_COMPANY_MAP for clients with no assignments. Resolve conflicting links explicitly before migrating. Existing clients keep their explicit project restrictions, including an empty set. Review access before expanding it.
+3. Use the existing engine and schema mode. For migration databases, use the PostgreSQL tree or the corresponding SQL Server tree. For synchronized local SQL Server, keep the existing loopback profile. The read-only preflight targets an empty database or a V6 baseline. Earlier versions must first satisfy the V6 schema. Review counts, planned mappings and all ambiguous IDs. The schema command repeats the check as part of the V7 transaction.
+4. Run from the backend root after reviewing the profile and backup.
+
+~~~sh
+npm install
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run database -- --preflight
+npm run database
+npm run seeders
+npm start
+~~~
+
+5. Compare before and after totals, client assignments and migrated grant counts. Check workspace membership, categories, decryption of a disposable credential, files and access denials before restarting normal traffic. Follow section 8 for VPS hosting and HTTPS. Deploy dist/templates together with dist, scripts and the package files. Server startup never changes the schema. If a transaction fails, fix the preflight issue and rerun. For rollback after commit, stop writes and restore the verified database, files, keys and matching release together. Reconcile any post-upgrade activity first. The down migration refuses to discard V7 history. Do not expose the old reveal endpoint.
+
+### Access and integration
+
+| Actor or capability | Effective scope |
+|---|---|
+| Super Admin | All active workspaces, Company Master, project lifecycle, client assignment and mail administration. Credential metadata administration still requires an explicit grant and OTP to reveal. |
+| Trusted client role | One active company. On creation omit projectIds for all active projects. An explicit list limits access, including [] for none. V5 actions remain limited to the client's own submissions. |
+| Internal role | Active assigned projects across companies. Employee reports default to self. Grant project.dashboard.employee only to trusted internal team reporters. |
+| project.dashboard.view | Enables configuration and overview. Operational widgets additionally require their module view permission. DASHBOARD_DISABLED_WIDGETS accepts comma-separated widget keys. |
+| project.passwords.manage_access | Together with view, permits grant management and metadata access. Ordinary users need their own grant. Neither creator nor administrator receives an implicit grant. |
+| project.action_tracker.work | With view, allows manual entries for current assignments. Super Admin can correct entries without changing worker attribution. Clients see summaries only. |
+| project.approvals.view, submit, review | Module visibility is required. Grant submit or review separately. Super Admin reviews by default. Delegated reviewers cannot decide their own submissions. V5 re-task review remains Super Admin only. |
+
+Company names are normalized and reserved after soft deletion. A company may be renamed while in use. Active dependencies block deactivation. Retained projects and client references block deletion. Projects have a required companyId and a normalized name unique within that company. PATCH cannot transfer ownership. Project creation and client creation now require companyId. Moving a client clears old links, invalidates sessions and challenges, revokes grants and records the previous ownership. The new company initially allows all its active projects. Apply any new project restrictions before allowing the user to sign in again.
+
+Read GET /workspaces, then /workspaces/context with companyId and projectId. Use the returned permissions, moduleKeys and dashboard capabilities. Clients may select a sole workspace locally. Selection is stateless. Existing dropdowns include company data. Authentication resolves live scope on every request. No permission or dashboard cache requires manual invalidation.
+
+### Credential access and email
+
+Forwarded To has been retired. The original password_recipients table remains a historical archive with no API for reading old recipient rows. Restrict direct database access. Only eligible registered ACCESS_GIVEN_TO user links migrate. Review excluded recipients and explicitly grant any approved exceptions. Use PUT /projects/:projectId/passwords/:id/access with a complete userIds list. Empty lists revoke all. Active grants are unique. The old POST .../reveal route is removed.
+
+1. Generate a separate random PASSWORD_OTP_SECRET of at least 32 characters. Never reuse JWT, database, SMTP or encryption secrets. Configure SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD and MAIL_FROM_ADDRESS or EMAIL_FROM in the selected profile. SMTP_SECURE defaults to implicit TLS on 465 and STARTTLS elsewhere. MAIL_FROM_NAME, APP_NAME and APP_WEB_URL provide branding and a trusted application link.
+2. POST .../reveal/request-otp with {} using an authorized login and project.passwords.reveal. The server emails the registered address only. Keep the same bearer token. POST .../reveal/resend-otp with challengeId after the cooldown and replace the old ID. POST .../reveal/verify-otp with challengeId and a string otp, retaining leading zeros. Only that response contains data.password. Never persist it or append it to a URL. Every additional reveal requires a new code.
+3. Defaults are six digits, 300 seconds, a 60-second cooldown and five attempts across resends. PASSWORD_OTP_WINDOW_LIMIT defaults to ten issuances per user and per credential over five minutes. The session limiter also counts failed issuance requests. PASSWORD_OTP_IP_LIMIT defaults to 50 requests including verification per five minutes. User and credential limits are database backed. Session and IP counters are per process. Use a trusted ingress limit with multiple workers. Missing secrets, missing delivery or failed authentication prevent disclosure.
+4. HTML templates in src/templates/email share the existing layout and escaped partials. Text alternatives are built in notification.service. Disabled by default, optional messages require EMAIL_NOTIFICATIONS_ENABLED and the appropriate EMAIL_ACTION_ASSIGNMENT_ENABLED, EMAIL_APPROVAL_NOTIFICATIONS_ENABLED, EMAIL_RETASK_NOTIFICATIONS_ENABLED or EMAIL_ACTION_COMPLETION_ENABLED flag. Delivery follows commit. Review masked logs and retry eligible failed business messages up to three total attempts. OTP delivery is independent and cannot be replayed. Test mail requires local mode and EMAIL_TEST_RECIPIENT matching the authenticated administrator. Previews use synthetic data.
+
+### Hours, approvals and reporting
+
+Log positive decimal hours with up to two fractional digits on a nonfuture workDate. The shared transaction lock protects the 24-hour employee limit across projects. PATCH and DELETE correct or soft-delete eligible entries. No estimates are converted to work logs. Current owners receive estimates and original workers retain logged hours after reassignment.
+
+Explicit approval requests use ACTION_TRACKER, DOCUMENT_LIBRARY (file UUID), CONTENT_CALENDAR or ACTION_RETASK. Re-task submissions include the existing requestReason and proposedChanges. The queue reads the existing V5 rows, preserving their IDs, status and mutation rules. Set the corresponding APPROVAL_<MODULE>_ENABLED flag to false to close new central submissions. No additional publication, completion or visibility gates are imposed. One pending request is allowed per resource and request type. A decision records the actor and time. Rejection requires remarks. Stale resources return 409. Requesters can withdraw and submit a refreshed request. Approval status is independent of operational status.
+
+Use /dashboard/configuration for supported filters. Date bounds are inclusive, paired and at most 366 days. Employee, priority and status filters apply to action metrics. Module and approvalStatus apply to the approval queue. Team reports expose display names and totals only. The following definitions distinguish scoped event counts from current state.
+
+| Metric | Definition |
+|---|---|
+| Companies and projects | Current nondeleted totals for Super Admin and active selections for operations. Employee and client totals count distinct accounts. |
+| Actions | Filter by dateRaised. Exclude deleted and cancelled actions. Completed divided by eligible actions times 100 gives progress, or null if empty. Open means incomplete. Overdue requires a due date earlier than the business day. Deadlines use due date. |
+| Hours | Sum valid entries by workDate. Sum known estimates once per action and count missing estimates separately. Remaining for open estimated actions is max(estimate minus lifetime actual, 0). Completed work has no remainder. Overrun is max(lifetime actual minus estimate, 0) for each estimated action. |
+| Trends and activity | DAY, Monday-based WEEK or MONTH group raised, completed and logged events separately. Default trends cover 30 days. Recent activity uses event creation time. |
+| Content | Schedule cohort by publishDate with current publication state. Upcoming and overdue use scheduledAt. Review is due seven local calendar days after publishedAt. |
+| Documents | File and folder creation dates, active storage bytes and type breakdown. Downloads and recent activity use activity time. |
+| Credentials | Explicit personal grants only. Update cohort uses updatedAt. Recent means seven days. OTP and access events use creation time. No usernames or secret values. |
+| Approvals | Submission cohort by requestedAt with current decision distribution. History supplies review time and previous state. |
+
+### Verification commands
+
+Run npm test for unit tests and temporary PGlite integrations. Run node scripts/test-v7-postgres.js with PostgreSQL tools in PG_BIN for disposable native clusters. The Windows default is PostgreSQL 18. For local SQL Server use node scripts/test-v7-sql.js with v7, password-migration, sync or api as its argument after building. The runner needs a loopback SQL login able to create and drop its own random test database. It writes a temporary test profile and cleans up after execution. The test suites use generated keys and mock SMTP. Never point optional integration environment variables at operational databases.

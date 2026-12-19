@@ -44,12 +44,22 @@ export const details: RequestHandler = async (req, res) =>
     'Credential',
     await password.details(req.access!, res.locals.params.projectId, res.locals.params.id),
   );
+export const access: RequestHandler = async (req, res) => {
+  const { projectId, id } = res.locals.params;
+  const { accessGivenTo } = await password.details(req.access!, projectId, id);
+  ok(res, 'Access recipients', { id, accessGivenTo });
+};
 export const users: RequestHandler = async (req, res) =>
   ok(res, 'Project users', await password.users(res.locals.params.projectId));
-export const history: RequestHandler = async (_req, res) =>
+export const history: RequestHandler = async (req, res) =>
   page(
     res,
-    await password.history(res.locals.params.projectId, res.locals.params.id, res.locals.query),
+    await password.history(
+      req.access!,
+      res.locals.params.projectId,
+      res.locals.params.id,
+      res.locals.query,
+    ),
   );
 export const change =
   (kind: Parameters<typeof password.write>[4]['kind']): RequestHandler =>

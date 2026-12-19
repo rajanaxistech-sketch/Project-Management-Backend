@@ -72,7 +72,7 @@ export const category = z.strictObject({
     .transform((s) => s.trim()),
 });
 export const categoryEdit = category.partial().refine((o) => Object.keys(o).length > 0);
-export const categoryList = projectList.extend({
+export const categoryList = projectList.omit({ companyId: true }).extend({
   isInUse: listFields.isActive,
   requiresLinkSetup: listFields.isActive,
 });
@@ -81,20 +81,13 @@ export type CategoryQuery = z.infer<typeof categoryList>;
 export const dropdown = z.strictObject({ search: display.optional() });
 export const project = z.strictObject({ projectId: uuid });
 export const item = project.extend({ id: uuid });
-const recipient = z.union([
-  z.strictObject({ userId: uuid }),
-  z.strictObject({ externalName: display }),
-]);
 const recipients = z
-  .array(recipient)
+  .array(z.strictObject({ userId: uuid }))
   .max(100)
-  .superRefine((rows, ctx) => {
-    const names = rows.map((r) =>
-      'userId' in r ? 'u' + r.userId : 'e' + r.externalName.toLowerCase(),
-    );
-    if (new Set(names).size !== names.length)
-      ctx.addIssue({ code: 'custom', message: 'DUPLICATE_RECIPIENT' });
-  });
+  .refine((rows) => new Set(rows.map((r) => r.userId)).size === rows.length, 'DUPLICATE_RECIPIENT');
+export const grants = z
+  .strictObject({ userIds: z.array(uuid).max(100) })
+  .transform((x) => ({ accessGivenTo: recipients.parse(x.userIds.map((userId) => ({ userId }))) }));
 const secret = z
   .string()
   .min(1)
@@ -108,7 +101,6 @@ const fields = z.strictObject({
   comments: clean.pipe(z.string().max(2000)).nullable().optional(),
   twoFactorStatus: factor.optional(),
   accessGivenTo: recipients.optional(),
-  forwardedTo: recipients.optional(),
 });
 export const create = fields.extend({ password: secret });
 export const edit = fields.partial().refine((o) => Object.keys(o).length > 0);

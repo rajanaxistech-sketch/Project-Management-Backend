@@ -1,8 +1,12 @@
+import { Company } from './company.entity';
 import { Entity, Column, Index, ManyToOne, JoinColumn, Check } from 'typeorm';
 import { Managed } from './base.entity';
 import { sqlServer, uuid } from '../database/dialect';
 import type { User } from './user.entity';
 
+@(sqlServer
+  ? Index('project_normalized', ['companyId', 'name'], { unique: true })
+  : Index('project_normalized', { synchronize: false }))
 @Entity('projects')
 @Index('project_active', ['isActive'])
 @Index('project_deleted', ['deletedAt'])
@@ -13,9 +17,13 @@ import type { User } from './user.entity';
     : "name = btrim(name) AND name NOT LIKE '%  %'",
 )
 export class Project extends Managed {
+  @Index() @Column({ type: uuid, name: 'company_id', nullable: false }) companyId!: string;
+  @ManyToOne(() => Company, { nullable: false })
+  @JoinColumn({ name: 'company_id' })
+  company!: Company;
+
   @Column({ unique: true, length: 80 }) key!: string;
   @Column({
-    unique: true,
     length: 150,
     ...(sqlServer ? { collation: 'Latin1_General_100_CI_AS_SC' } : {}),
   })

@@ -1,3 +1,4 @@
+import { activeCompany } from './company.service';
 import { EntityManager, In } from 'typeorm';
 import { Access } from '../interfaces/access.interface';
 import { UserProject } from '../entities/user-project.entity';
@@ -60,6 +61,8 @@ function info(p: Project) {
   return {
     id,
     name,
+    companyId: p.companyId,
+    company: p.company && { id: p.company.id, name: p.company.name },
     isActive,
     createdAt,
     updatedAt,
@@ -69,42 +72,61 @@ function info(p: Project) {
     updatedByName: p.updater?.name,
   };
 }
-export async function list(q: ProjectQuery) {
-  const [rows, totalRecords] = await page(source.manager, q);
-  const counts = await dependencies(
+export async function list(q: ProjectQuery, a: Access) {
+  const [rows, totalRecords] = await page(
     source.manager,
-    rows.map((p) => p.id),
+    q,
+    a.isSuperAdmin ? undefined : a.projects.map((p) => p.id),
   );
+  const counts = await dependencies(source.manager, a.isSuperAdmin ? rows.map((p) => p.id) : []);
   return {
     data: rows.map((p) => ({
       ...info(p),
-      ...actions(Object.values(counts.get(p.id)!).some(Boolean), p.isActive),
+      ...(a.isSuperAdmin
+        ? actions(Object.values(counts.get(p.id)!).some(Boolean), p.isActive)
+        : { canEdit: true, canDelete: false, canChangeStatus: false }),
     })),
     pagination: { ...paginate(q.page, q.limit, totalRecords), totalRecords },
   };
 }
-export async function details(id: string) {
+export async function details(id: string, a: Access) {
+  if (!a.isSuperAdmin && !a.projects.some((p) => p.id === id)) deny();
   const p = await queryProjects(source.manager).andWhere('p.id=:id', { id }).getOne();
   if (!p) missing();
-  const counts = await dependencies(source.manager, [id]);
-  return { ...info(p), ...actions(Object.values(counts.get(id)!).some(Boolean), p.isActive) };
+  const counts = await dependencies(source.manager, a.isSuperAdmin ? [id] : []);
+  return {
+    ...info(p),
+    ...(a.isSuperAdmin
+      ? actions(Object.values(counts.get(id)!).some(Boolean), p.isActive)
+      : { canEdit: true, canDelete: false, canChangeStatus: false }),
+  };
 }
 export async function projectUsage(id: string) {
-  const p = await source.manager.findOneBy(Project, { id });
+  const p = await queryProjects(source.manager).andWhere({ id }).getOne();
   if (!p) missing();
   const data = await usage(source.manager, id, p.isActive);
   return {
     projectId: id,
     projectName: p.name,
+    companyId: p.companyId,
+    company: p.company,
     ...data,
     message: data.isInUse
       ? 'This project is associated with existing records.'
       : 'No associated records.',
   };
 }
-export function create(actor: User, name: string) {
-  return adminWrite(actor, master, async (m) => {
-    const p = m.create(Project, { key: randomUUID(), name, createdBy: actor.id, isActive: true });
+export function create(actor: User, name: string, companyId: string) {
+  return adminWrite(actor, { ...master, superOnly: true }, async (m) => {
+    const company = await activeCompany(m, companyId);
+    const p = m.create(Project, {
+      companyId,
+      company,
+      key: randomUUID(),
+      name,
+      createdBy: actor.id,
+      isActive: true,
+    });
     return info(await m.save(p));
   });
 }
@@ -113,7 +135,9 @@ export function change(
   id: string,
   input: { name: string } | { isActive: boolean } | null,
 ) {
-  return adminWrite(actor, master, async (m) => {
+  return adminWrite(actor, master, async (m, a) => {
+    if (!a.isSuperAdmin && (!input || !('name' in input) || !a.projects.some((p) => p.id === id)))
+      deny();
     const [p] = await locked(m, [id]);
     if (!input) {
       await requireUnused(m, id, p.isActive, 'deleted');
@@ -124,6 +148,7 @@ export function change(
       });
       return { id };
     }
+    if ('isActive' in input && input.isActive) await activeCompany(m, p.companyId);
     if ('name' in input) p.name = input.name;
     else {
       if (input.isActive === p.isActive) return info(p);

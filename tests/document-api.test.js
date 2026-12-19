@@ -24,7 +24,8 @@ test('Document Library HTTP lifecycle with isolated database and local disk', as
   let password = randomUUID();
   fs.writeFileSync(
     'env/.env.stage',
-    `DB_HOST=invalid
+    `INITIAL_COMPANY_NAME=Fixture
+DB_HOST=invalid
 DB_PORT=5432
 DB_NAME=postgres
 DB_USERNAME=test

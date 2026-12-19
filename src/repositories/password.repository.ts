@@ -2,7 +2,7 @@ import { EntityManager, In } from 'typeorm';
 import { source } from '../database/data-source';
 import { ProjectPassword as Credential, PasswordAudit } from '../entities/password.entity';
 import { User } from '../entities/user.entity';
-import { UserProject } from '../entities/user-project.entity';
+import { Project } from '../entities/project.entity';
 import { Query, AuditQuery } from '../validators/password.validator';
 import { term } from '../utils/pagination';
 import { ApiError } from '../utils/api-error';
@@ -32,11 +32,11 @@ export function projectUsers(m: EntityManager, projectId: string) {
     .createQueryBuilder(User, 'u')
     .select(['u.id', 'u.name'])
     .innerJoin('u.role', 'r')
-    .innerJoin(UserProject, 'link', 'link.userId=u.id AND link.projectId=:projectId', { projectId })
-    .where('u.isActive=:active AND r.isActive=:active AND r.isSystemRole=:system', {
-      active: true,
-      system: false,
-    })
+    .innerJoin(Project, 'proj', 'proj.id=:projectId', { projectId })
+    .where(
+      "u.isActive=:active AND r.isActive=:active AND proj.isActive=:active AND ((r.isSystemRole=:active AND r.systemKey='super_admin') OR ((r.seedKey IS NULL OR r.seedKey <>'client' OR u.companyId=proj.companyId) AND ((r.seedKey='client' AND u.restrictProjects=:off) OR EXISTS(SELECT 1 FROM user_projects up WHERE up.user_id=u.id AND up.project_id=proj.id))))",
+      { active: true, off: false },
+    )
     .orderBy('u.name');
 }
 export async function credential(
@@ -63,11 +63,16 @@ export async function credential(
   if (!row) throw new ApiError(404, 'Credential not found.', 'PASSWORD_NOT_FOUND');
   return row;
 }
-export function credentials(projectId: string, q: Query) {
+export function credentials(projectId: string, q: Query, userId?: string) {
   const b = source.manager
     .createQueryBuilder(Credential, 'p')
     .innerJoinAndSelect('p.category', 'c')
     .where({ projectId });
+  if (userId)
+    b.andWhere(
+      'EXISTS (SELECT 1 FROM password_access_grants g WHERE g.password_id=p.id AND g.user_id=:userId AND g.revoked_at IS NULL)',
+      { userId },
+    );
   if (q.search)
     b.andWhere(
       "(LOWER(p.username) LIKE :search ESCAPE '!' OR LOWER(c.name) LIKE :search ESCAPE '!')",
@@ -82,8 +87,13 @@ export function credentials(projectId: string, q: Query) {
     .take(q.limit)
     .getManyAndCount();
 }
-export async function auditPage(projectId: string, q: AuditQuery) {
+export async function auditPage(projectId: string, q: AuditQuery, userId?: string) {
   const b = source.manager.createQueryBuilder(PasswordAudit, 'a').where({ projectId });
+  if (userId)
+    b.andWhere(
+      'EXISTS (SELECT 1 FROM password_access_grants g WHERE g.password_id=a.passwordId AND g.user_id=:userId AND g.revoked_at IS NULL)',
+      { userId },
+    );
   if (q.passwordId) b.andWhere({ passwordId: q.passwordId });
   if (q.action) b.andWhere({ action: q.action });
   if (q.performedBy) b.andWhere({ createdBy: q.performedBy });
@@ -118,11 +128,14 @@ export async function auditPage(projectId: string, q: AuditQuery) {
         action,
         ...(categoryId ? { categoryId, previousHostname, newHostname } : {}),
         performedBy: createdBy,
-        performedByUser: createdBy ? (userMap.get(createdBy.toLowerCase()) ?? null) : null,
+        performedByUser:
+          !userId && createdBy ? (userMap.get(createdBy.toLowerCase()) ?? null) : null,
         performedAt: createdAt,
         passwordId,
-        changedFields,
-        counts,
+        changedFields: changedFields.filter((k) => k !== 'forwardedTo'),
+        counts: counts
+          ? Object.fromEntries(Object.entries(counts).filter(([k]) => k !== 'forwardedTo'))
+          : undefined,
       }),
     ),
   };

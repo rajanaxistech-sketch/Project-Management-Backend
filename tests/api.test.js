@@ -22,6 +22,7 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
   mail.transport = {
     sendMail: async (message) => {
       sent.push({ ...message, html: message.html.replaceAll('&#x3D;', '=') });
+      return { messageId: 'mock' };
     },
   };
   const { app } = require('../dist/app');
@@ -229,6 +230,7 @@ test('SQL Server account lifecycle and mail rendering', { skip: !dir }, async (t
           currentPassword: config.ADMIN_PASSWORD,
           user,
           logs,
+          sent,
         });
         assert.ok(!JSON.stringify(logs).includes(config.ADMIN_PASSWORD));
       } finally {

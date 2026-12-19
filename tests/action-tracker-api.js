@@ -17,8 +17,17 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
     assert.equal(r.status, status, method + ' ' + url + ' ' + JSON.stringify(json).slice(0, 500));
     return r.ok ? json.data : json;
   }
+  const companyId = (await m.find('Company'))[0].id;
   const project = async () =>
-    (await http('POST', 'projects', admin, { name: 'Tracker ' + crypto.randomUUID() }, 201)).id;
+    (
+      await http(
+        'POST',
+        'projects',
+        admin,
+        { companyId, name: 'Tracker ' + crypto.randomUUID() },
+        201,
+      )
+    ).id;
   const pid = await project(),
     other = await project(),
     path = 'projects/' + pid + '/action-tracker';
@@ -39,6 +48,7 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
     const email = crypto.randomUUID() + '@example.com';
     const u = await m.save('User', {
       role,
+      ...(seedKey === 'client' ? { companyId, restrictProjects: true } : {}),
       name,
       firstName: name,
       email,

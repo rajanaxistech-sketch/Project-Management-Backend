@@ -12,8 +12,9 @@ module.exports = async function projectApi({
   base,
 }) {
   const root = 'projects';
+  const companyId = (await source.manager.findOneByOrFail('Project', { id: ids[0] })).companyId;
   const get = async (url, t = admin, status = 200) => (await api('GET', url, status, t)).data;
-  const post = (name, status = 201) => api('POST', root, status, admin, { name });
+  const post = (name, status = 201) => api('POST', root, status, admin, { companyId, name });
   const grant = (permissionKeys) =>
     api('PUT', role + '/permissions', 200, admin, { permissionKeys });
   const assign = (projectIds, status = 200) =>
@@ -50,7 +51,7 @@ module.exports = async function projectApi({
   for (const name of ['Healtheria', ' HEALTHERIA ', 'Cleopia    Fragrances'])
     assert.equal((await post(name, 409)).code, 'PROJECT_ALREADY_EXISTS');
   const prefix = 'P' + crypto.randomUUID();
-  const create = () => raw('POST', root, { name: prefix + ' One' });
+  const create = () => raw('POST', root, { companyId, name: prefix + ' One' });
   assert.deepEqual((await Promise.all([create(), create()])).sort(), [201, 409]);
   const p = (await post('  ' + prefix + '   Two ')).data;
   assert.equal(p.name, prefix + ' Two');
@@ -90,10 +91,15 @@ module.exports = async function projectApi({
   assert.equal(changed.id, p.id);
   assert.equal(changed.updatedBy, me.id);
   assert.ok(changed.updatedAt >= p.createdAt);
-  assert.deepEqual(await drop(), [{ name: changed.name, id: p.id }]);
+  assert.deepEqual(
+    (await drop()).map(({ name, id }) => ({ name, id })),
+    [{ name: changed.name, id: p.id }],
+  );
   const usage = await get(url + '/usage');
   assert.deepEqual(usage.dependencies, {
     assignedUsers: 1,
+    approvals: 0,
+    workLogs: 0,
     passwordCategories: 0,
     passwords: 0,
     contentCalendar: 0,

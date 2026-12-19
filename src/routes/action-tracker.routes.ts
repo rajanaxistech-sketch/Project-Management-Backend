@@ -1,3 +1,4 @@
+import work from './work.routes';
 import { Router, RequestHandler } from 'express';
 import { z } from 'zod';
 import { auth } from '../middlewares/auth.middleware';
@@ -63,6 +64,7 @@ router.use(
   validate(z.strictObject({ projectId: uuid }), 'params', 'INVALID_REQUEST'),
   c.guard,
 );
+router.use(work);
 const admin = permit({ superOnly: true, all: [actionTrackerKey + '.view'] });
 const requestId = validate(
   z.strictObject({ projectId: uuid, requestId: uuid }),

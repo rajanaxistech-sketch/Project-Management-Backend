@@ -24,7 +24,8 @@ test('Action Tracker V5 migration and HTTP lifecycle', async (t) => {
   const password = randomUUID();
   fs.writeFileSync(
     'env/.env.stage',
-    `DB_HOST=invalid
+    `INITIAL_COMPANY_NAME=Fixture
+DB_HOST=invalid
 DB_PORT=5432
 DB_NAME=postgres
 DB_USERNAME=test
@@ -64,17 +65,20 @@ EMAIL_FROM=test@example.com`,
   await source.initialize();
   t.after(() => source.destroy());
   const last = source.migrations.find((x) => x.constructor.name.startsWith('TrackerV5'));
-  source.migrations.splice(source.migrations.indexOf(last), 1);
+  const later = source.migrations.filter(
+    (x) => x === last || x.constructor.name.startsWith('WorkspaceV7'),
+  );
+  source.migrations = source.migrations.filter((x) => !later.includes(x));
   await source.runMigrations();
   const m = source.manager;
-  for (const key of ['role', 'permission', 'admin']) {
-    const seed = Object.values(require('../src/database/seeders/' + key + '.seeder'))[0];
-    await seed(m);
-    if (key === 'permission') assert.equal(await seed(m), 0);
-  }
-  const admin = await m.findOneByOrFail('User', { email: 'admin@example.com' });
-  await require('../src/database/seeders/project.seeder').seedProjects(m, admin.id);
-  const [{ id: pid }] = await m.find('Project');
+  await require('../src/database/seeders/role.seeder').seedRoles(m);
+  const admin = { id: randomUUID(), email: 'admin@example.com' },
+    pid = randomUUID();
+  await m.query(
+    `INSERT INTO users(id,name,first_name,email,password,role_id) SELECT $1,'Admin','Admin','admin@example.com',$2,id FROM roles WHERE system_key='super_admin'`,
+    [admin.id, await require('bcrypt').hash(password, 4)],
+  );
+  await m.query(`INSERT INTO projects(id,name,"key") VALUES ($1,'Healtheria','healtheria')`, [pid]);
   const server = require('../src/app').app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
@@ -89,8 +93,12 @@ EMAIL_FROM=test@example.com`,
     "INSERT INTO action_tracker_updates(action_id,created_by,notes) VALUES($1,$2,'Private')",
     [legacy, admin.id],
   );
-  source.migrations.push(last);
+  source.migrations.push(...later);
   await source.runMigrations();
+  const seed = require('../src/database/seeders/permission.seeder').seedPermissions;
+  await seed(m);
+  assert.equal(await seed(m), 0);
+  await require('../src/database/seeders/project.seeder').seedProjects(m, admin.id);
   const old = await m.findOneByOrFail('ActionTrackerItem', { id: legacy });
   assert.equal(old.referenceNo, 'ACT-0001');
   assert.equal(old.person, 'Contact');

@@ -9,6 +9,7 @@ const { randomUUID } = require('node:crypto');
 
 require('ts-node/register/transpile-only');
 test('V6 legacy migration, rollback, integrity and AES-GCM', async (t) => {
+  process.env.INITIAL_COMPANY_NAME = 'Fixture';
   const sqlDir = process.env.PMS_V6_TEST_DIR;
   process.env.PASSWORD_ENCRYPTION_ACTIVE_KEY_VERSION = 'v1';
   process.env.PASSWORD_ENCRYPTION_KEY_V1 = require('node:crypto')
@@ -80,7 +81,8 @@ EMAIL_FROM=test@example.com`,
   const m = source.manager;
   const v6 = source.migrations.find((x) => x.constructor.name.startsWith('PasswordCategoryV6'));
   assert.ok(v6);
-  source.migrations = source.migrations.filter((x) => x !== v6);
+  const v7 = source.migrations.find((x) => x.constructor.name.startsWith('WorkspaceV7'));
+  source.migrations = source.migrations.filter((x) => x !== v6 && x !== v7);
   if (nativePort)
     assert.equal(
       (await m.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).length,
@@ -91,7 +93,14 @@ EMAIL_FROM=test@example.com`,
   await source.runMigrations();
   const projects = await Promise.all(
     ['Healtheria', 'Cleopia Fragrances'].map((name) =>
-      m.save('Project', { name, key: randomUUID() }),
+      (async () => {
+        const id = randomUUID();
+        await m.query(
+          'INSERT INTO projects(id,name,"key") VALUES (' + (sqlDir ? '@0,@1,@2' : '$1,$2,$3') + ')',
+          [id, name, randomUUID()],
+        );
+        return { id, name };
+      })(),
     ),
   );
   const [shared, single, unused] = [randomUUID(), randomUUID(), randomUUID()];
@@ -182,11 +191,57 @@ EMAIL_FROM=test@example.com`,
   assert.equal((await m.query('SELECT * FROM password_categories'))[0].project_id, undefined);
   source.migrations.push(v6);
   await source.runMigrations();
+  const clientRole = randomUUID(),
+    legacyClient = randomUUID();
+  await insert('roles', { id: clientRole, name: 'Client', seed_key: 'client' });
+  await insert('users', {
+    id: legacyClient,
+    name: 'Client',
+    first_name: 'Client',
+    role_id: clientRole,
+    password: 'unusable',
+    email: 'fixture@example.org',
+  });
+  await assert.rejects(
+    source.transaction((tx) => v7.up(tx.queryRunner)),
+    /CLIENT_COMPANY_MAP/,
+  );
+  await insert('user_projects', { user_id: legacyClient, project_id: projects[0].id });
+  await insert('password_recipients', {
+    password_id: rows[0].id,
+    user_id: legacyClient,
+    recipient_type: 'ACCESS_GIVEN_TO',
+  });
+  await insert('password_recipients', {
+    password_id: rows[2].id,
+    user_id: legacyClient,
+    recipient_type: 'FORWARDED_TO',
+  });
+  await assert.rejects(
+    source.transaction(async (tx) => {
+      await v7.up(tx.queryRunner);
+      throw Error('V7 rollback probe');
+    }),
+    /V7 rollback probe/,
+  );
+  assert.equal((await m.query('SELECT * FROM projects'))[0].company_id, undefined);
+  source.migrations.push(v7);
+  await source.runMigrations();
   assert.deepEqual(await source.runMigrations(), []);
   assert.equal(await m.count('PasswordCategory'), 3);
   assert.equal((await m.query('SELECT * FROM password_category_archive')).length, 3);
   assert.equal((await m.query('SELECT * FROM password_category_map')).length, 3);
-  assert.equal(await m.count('PasswordRecipient'), 3);
+  assert.equal(await m.count('PasswordRecipient'), 5);
+  const mapped = await m.findOneByOrFail('User', { id: legacyClient });
+  assert.ok(mapped.companyId && mapped.restrictProjects);
+  assert.equal(
+    (await m.findOneByOrFail('Project', { id: projects[0].id })).companyId,
+    mapped.companyId,
+  );
+  assert.deepEqual(
+    (await m.find('PasswordGrant')).map((x) => x.passwordId),
+    [rows[0].id],
+  );
   assert.equal(await m.count('PasswordAudit'), 4);
   assert.equal(
     (await m.findOneByOrFail('PasswordAudit', { legacyCategoryId: unused })).categoryId,
@@ -194,7 +249,7 @@ EMAIL_FROM=test@example.com`,
   );
   const service = require('../src/services/password-category.service');
   const credentials = require('../src/services/project-password.service');
-  const a = { permissions: [], projects, isSuperAdmin: true };
+  const a = { account: { id: randomUUID() }, permissions: [], projects, isSuperAdmin: true };
   const cats = [];
   for (const [i, r] of rows.entries()) {
     const p = await m
@@ -228,6 +283,7 @@ EMAIL_FROM=test@example.com`,
     .createQueryBuilder('User', 'u')
     .addSelect('u.tokenVersion')
     .innerJoinAndSelect('u.role', 'r')
+    .where({ email: 'admin@example.com' })
     .getOneOrFail();
   const access = await require('../src/services/access.service').resolveAccess(actor);
   const policy = { all: ['settings.password_categories.edit'] },

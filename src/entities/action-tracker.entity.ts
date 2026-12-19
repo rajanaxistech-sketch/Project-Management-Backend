@@ -21,7 +21,7 @@ function sqlDate(value: string | null) {
   const midnight = new Date(value + 'T00:00:00Z');
   return new Date(midnight.getTime() - midnight.getTimezoneOffset() * 60000);
 }
-const date = {
+export const date = {
   type: 'date' as const,
   ...(sqlServer ? { utc: true, transformer: { to: sqlDate, from: (d: string) => d } } : {}),
 };

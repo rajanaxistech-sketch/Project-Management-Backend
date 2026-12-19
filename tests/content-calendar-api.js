@@ -12,9 +12,14 @@ module.exports = async function calendarApi({
   ids,
 }) {
   const repo = source.getRepository('ContentCalendar');
+  const companyId = (await source.manager.findOneByOrFail('Project', { id: ids[0] })).companyId;
   const project = async () =>
-    (await api('POST', 'projects', 201, admin, { name: 'Calendar ' + crypto.randomUUID() })).data
-      .id;
+    (
+      await api('POST', 'projects', 201, admin, {
+        companyId,
+        name: 'Calendar ' + crypto.randomUUID(),
+      })
+    ).data.id;
   const p = await project(),
     second = await project();
   const root = 'projects/' + p,

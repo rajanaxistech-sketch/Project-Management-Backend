@@ -32,7 +32,37 @@ test('reset tokens are unique and stored as digests', () => {
 test('Postman covers the approved endpoints and both profiles', () => {
   const flatten = (items) => items.flatMap((i) => (i.item ? flatten(i.item) : [i]));
   const requests = flatten(require('../postman/collection.json').item);
-  const paths = requests.map(
+  const isV7 = (i) => i.request.description.includes('Use an authorized bearer token.');
+  const index = fs.readFileSync('docs/v7-api.md', 'utf8');
+  const contracts = [...index.matchAll(/^\| \d+ \| (\w+) \| (\S+) \| .*?\((.+?\.md)\)/gm)];
+  assert.equal(contracts.length, 66);
+  const included = requests.filter(isV7);
+  assert.equal(included.length, 66);
+  for (const [, method, url, file] of contracts) {
+    const item = included.find(
+      (i) =>
+        i.request.method === method &&
+        i.request.url.split('?')[0] === '{{baseUrl}}' + url.replace(/:(\w+)/g, '{{$1}}'),
+    );
+    assert.ok(item, method + ' ' + url);
+    const command = item.request.description
+      .split('\n')
+      .find((line) => line.startsWith('curl --request ' + method));
+    assert.ok(command && fs.readFileSync('docs/' + file, 'utf8').includes(command));
+    if (item.request.body) JSON.parse(item.request.body.raw);
+  }
+  assert.ok(
+    !requests.some(
+      (i) => i.request.url.endsWith('/reveal') || JSON.stringify(i).includes('forwardedTo'),
+    ),
+  );
+  const legacy = requests.filter(
+    (i) =>
+      !isV7(i) ||
+      (/^(Project Master|Password Management V7)/.test(i.request.description) &&
+        !i.request.url.match(/\/access$|\/reveal\//)),
+  );
+  const paths = legacy.map(
     ({ request: r }) =>
       r.method +
       ' ' +
@@ -67,7 +97,7 @@ test('Postman covers the approved endpoints and both profiles', () => {
       'GET /projects/:id/passwords/{{passwordId}}',
       'PATCH /projects/:id/passwords/{{passwordId}}',
       'DELETE /projects/:id/passwords/{{passwordId}}',
-      'POST /projects/:id/passwords/{{passwordId}}/reveal',
+
       'PATCH /projects/:id/passwords/{{passwordId}}/password',
       'PATCH /projects/:id/passwords/{{passwordId}}/status',
       'GET /projects/:id/passwords/{{passwordId}}/history',
@@ -125,7 +155,7 @@ test('Postman covers the approved endpoints and both profiles', () => {
   );
   assert.equal(declared.length, 32);
   assert.deepEqual([...new Set(tracker)].sort(), declared.sort());
-  for (const item of requests.filter((i) => i.request.url.includes('/action-tracker'))) {
+  for (const item of legacy.filter((i) => i.request.url.includes('/action-tracker'))) {
     const command = item.request.description.split('\n').find((s) => s.startsWith('curl '));
     assert.ok(command && curl.includes(command));
     const suffix = item.request.url

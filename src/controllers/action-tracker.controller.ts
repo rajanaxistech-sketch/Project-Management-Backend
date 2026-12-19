@@ -1,3 +1,6 @@
+import { In } from 'typeorm';
+import { ActionTrackerItem } from '../entities/action-tracker.entity';
+import { notify } from '../services/notification.service';
 import { RequestHandler } from 'express';
 import { source } from '../database/data-source';
 import { ok } from '../utils/api-response';
@@ -123,6 +126,58 @@ export const change =
         ? { deletedCount: body.ids.length }
         : { updatedCount: body.ids.length };
     });
+    if (bulk && kind === 'assign')
+      for (const entry of body.assignments)
+        await notify(
+          'action-reassigned',
+          project.id,
+          entry.actionId + '-' + entry.assignedTo,
+          entry.assignedTo,
+        );
+    if (bulk && kind === 'status' && body.status === 'COMPLETED') {
+      const rows = await source.manager.findBy(ActionTrackerItem, {
+        id: In(body.ids),
+        projectId: project.id,
+      });
+      for (const item of rows)
+        if (item.ownerId)
+          await notify(
+            'action-completed',
+            project.id,
+            item.id + '-' + item.updatedAt.toISOString(),
+            item.ownerId,
+          );
+    }
+    const row = data as {
+      id?: string;
+      requestedBy?: string;
+      updatedAt?: Date;
+      assignedTo?: { id: string };
+    };
+    if (row?.id) {
+      if (kind === 'request') await notify('retask-requested', project.id, row.id);
+      if ((kind === 'approve' || kind === 'reject') && row.requestedBy)
+        await notify(
+          kind === 'approve' ? 'retask-approved' : 'retask-rejected',
+          project.id,
+          row.id,
+          row.requestedBy,
+        );
+      if (body?.assignedTo)
+        await notify(
+          kind === 'create' ? 'action-assigned' : 'action-reassigned',
+          project.id,
+          row.id + '-' + row.updatedAt?.toISOString(),
+          body.assignedTo,
+        );
+      if (body?.status === 'COMPLETED' && row.assignedTo)
+        await notify(
+          'action-completed',
+          project.id,
+          row.id + '-' + row.updatedAt?.toISOString(),
+          row.assignedTo.id,
+        );
+    }
     ok(
       res,
       'Action Tracker saved.',

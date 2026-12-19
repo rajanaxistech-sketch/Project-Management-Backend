@@ -23,13 +23,21 @@ export async function resolveAccess(account: User, m = source.manager): Promise<
   const keys = isSuperAdmin ? [] : await grants(m, account.role.id);
   const permissions = catalog
     .map((p) => p.key)
-    .filter((k) => isSuperAdmin || (keys.includes(k) && k !== PROJECT_ASSIGN));
+    .filter(
+      (k) =>
+        isSuperAdmin ||
+        (keys.includes(k) && k !== PROJECT_ASSIGN && k !== 'settings.companies.view'),
+    );
   return {
     account,
     isSuperAdmin,
     catalog,
     permissions,
-    projects: await projects(m, isSuperAdmin ? undefined : account.id),
+    projects: await projects(
+      m,
+      isSuperAdmin ? undefined : account.id,
+      account.role.seedKey === 'client' ? account : undefined,
+    ),
   };
 }
 export function authorize(a: Access, p: Policy) {
@@ -70,7 +78,9 @@ export function menus(a: Access, full = false) {
     child.actions.push({
       key: p.key,
       label: p.label,
-      ...(full ? { grantable: granted && p.key !== PROJECT_ASSIGN } : {}),
+      ...(full
+        ? { grantable: granted && p.key !== PROJECT_ASSIGN && p.key !== 'settings.companies.view' }
+        : {}),
     });
   }
   return Array.from(roots.values());
