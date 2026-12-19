@@ -1,6 +1,6 @@
 import type { EntityManager } from 'typeorm';
-import { APP_ENV } from '../config/env';
-export const sqlServer = APP_ENV === 'local';
+import { mssql } from '../config/env';
+export const sqlServer = mssql !== null;
 export const timestamp = sqlServer ? 'datetimeoffset' : 'timestamptz';
 export const uuid = sqlServer ? 'uniqueidentifier' : 'uuid';
 export async function lockAccess(m: EntityManager) {

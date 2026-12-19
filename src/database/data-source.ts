@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
-import { db, local } from '../config/env';
+import { db, mssql } from '../config/env';
 import { Role } from '../entities/role.entity';
 import { User } from '../entities/user.entity';
 import { Setting } from '../entities/setting.entity';
@@ -15,13 +15,13 @@ import { ContentCalendar } from '../entities/content-calendar.entity';
 import * as documents from '../entities/document.entity';
 import * as tracker from '../entities/action-tracker.entity';
 export const source = new DataSource({
-  ...(local
+  ...(mssql
     ? {
         type: 'mssql' as const,
         connectionTimeout: 8000,
         options: {
-          encrypt: local.LOCAL_DB_ENCRYPT,
-          trustServerCertificate: local.LOCAL_DB_TRUST_SERVER_CERTIFICATE,
+          encrypt: mssql.encrypt,
+          trustServerCertificate: mssql.trustServerCertificate,
           useUTC: true,
           lowerCaseGuids: true,
         },
@@ -55,7 +55,7 @@ export const source = new DataSource({
   ],
   migrations: [
     __dirname.replaceAll('\\', '/') +
-      (local ? '/migrations/mssql/*.' : '/migrations/*.') +
+      (mssql ? '/migrations/mssql/*.' : '/migrations/*.') +
       (__filename.endsWith('.ts') ? 'ts' : 'js'),
   ],
   synchronize: false,
