@@ -119,7 +119,6 @@ export function appConfig() {
 }
 export function mailConfig() {
   if (
-    APP_ENV === 'local' &&
     !file.SMTP_HOST &&
     !file.SMTP_USER &&
     !file.SMTP_PASSWORD &&
