@@ -218,6 +218,51 @@ pm2 save
 curl -fsS http://127.0.0.1:5000/api/v1/health
 ```
 
+### Fix login CORS on an existing deployment
+
+Run these checks in the running backend's working directory. Use `pm2 show
+project-management` to find it if you used the PM2 setup above.
+
+```sh
+grep '^APP_ENV=' .env
+grep -E '^(APP_URL|FRONTEND_URL)=' env/.env.stage
+```
+
+For this deployment the root file selects `APP_ENV=stage`. Edit the existing
+`env/.env.stage` with `nano env/.env.stage` and preserve all other settings.
+Git ignores the real file, so updating the example alone has no effect.
+
+```dotenv
+APP_URL=https://projectmanagementapi.anaxistech.com
+FRONTEND_URL=https://projectmanagement.anaxistech.com
+```
+
+Express reads the frontend origin at startup. Restart the API and check the
+public endpoint. Substitute the actual PM2 name if different.
+
+```sh
+pm2 restart project-management
+origin=https://projectmanagement.anaxistech.com
+api=https://projectmanagementapi.anaxistech.com/api/v1
+curl -i -H "Origin: $origin" "$api/health"
+curl -i -X OPTIONS "$api/auth/login" \
+  -H "Origin: $origin" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: content-type"
+```
+
+Expect health 200 with a connected database and preflight 204 allowing POST
+and content-type. Both should return a single
+`Access-Control-Allow-Origin: https://projectmanagement.anaxistech.com`.
+If the old origin persists, check the process working directory and the
+upstream in Nginx. Leave CORS headers to Express.
+
+The frontend build uses `APP_ENV=stage` and
+`REACT_APP_API_BASE_URL=https://projectmanagementapi.anaxistech.com/api/v1`
+in its stage file. Rebuild and publish the frontend only if its API URL changed.
+In browser Network tools, sign in with a test account and confirm the login
+POST succeeds and the next authenticated request loads.
+
 ### Domain and HTTPS
 
 Point the API domain's A record to the VPS public IP. Allow inbound HTTP
