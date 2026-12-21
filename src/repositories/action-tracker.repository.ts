@@ -33,11 +33,13 @@ export type ProjectInfo = { id: string; name: string };
 const staff = ['developer', 'graphic_designer', 'project_manager', 'member'];
 export function context(project: ProjectInfo, a: Access) {
   const admin = a.isSuperAdmin,
-    client = !admin && a.account.role.seedKey === 'client';
+    client = !admin && a.account.role.seedKey === 'client',
+    projectManager = !admin && a.account.role.seedKey === 'project_manager',
+    manager = admin || client || projectManager;
   const has = (key: string) => a.permissions.includes(actionTrackerKey + '.' + key);
-  if (!admin && !client && !(staff.includes(a.account.role.seedKey ?? '') || has('work')))
+  if (!manager && !(staff.includes(a.account.role.seedKey ?? '') || has('work')))
     throw new ApiError(403, 'Tracker role not configured.', 'ACTION_ACCESS_DENIED');
-  return { project, user: a.account.id, day: today(), admin, client, has };
+  return { project, user: a.account.id, day: today(), admin, client, manager, has };
 }
 export type Context = ReturnType<typeof context>;
 export function owners(m: EntityManager, projectId: string, search?: string) {
@@ -56,17 +58,17 @@ export function owners(m: EntityManager, projectId: string, search?: string) {
 export const previouslyAssigned = (a: Item) =>
   !!(a.legacyAssigned || a.firstAssignedAt || a.ownerId);
 export function permissions(c: Context, a: Item, pending: boolean) {
-  const before = c.client && !previouslyAssigned(a),
-    working = !c.client && a.status !== Status.COMPLETED && a.status !== Status.CANCELLED;
+  const isOwn = a.createdBy === c.user || a.ownerId === c.user,
+    working = a.status !== Status.COMPLETED && a.status !== Status.CANCELLED;
   return {
-    canEdit: c.admin || (before && c.has('edit')),
-    canDelete: c.admin || (before && c.has('delete')),
-    canAssign: c.admin,
-    canRequestRetask:
-      c.client && c.has('edit') && !before && !pending && a.status !== Status.CANCELLED,
-    canApproveRetask: c.admin && pending,
-    canUpdateStatus: working && (c.admin || (!!a.estimatedHours && c.has('change_status'))),
-    canAddNotes: !c.client && c.has('edit'),
+    canEdit: c.manager || (isOwn && c.has('edit')),
+    canDelete: c.manager || (a.createdBy === c.user && !previouslyAssigned(a) && c.has('delete')),
+    canAssign: c.manager,
+    canRequestRetask: false,
+    canApproveRetask: c.manager && pending,
+    canUpdateStatus:
+      working && (c.manager || (isOwn && (!!a.estimatedHours || !a.ownerId) && c.has('change_status'))),
+    canAddNotes: (c.manager || isOwn) && c.has('edit'),
     canViewEstimatedHours: true,
   };
 }
@@ -85,11 +87,7 @@ export async function settings(m: EntityManager, p: ProjectInfo) {
   };
 }
 export function scope(c: Context) {
-  return c.admin
-    ? '1=1'
-    : c.client
-      ? "a.origin='CLIENT' AND a.createdBy=:actor"
-      : 'a.ownerId=:actor';
+  return c.manager ? '1=1' : '(a.createdBy=:actor OR a.ownerId=:actor)';
 }
 export async function records(m: EntityManager, c: Context, ids: string[]) {
   const rows = await m
@@ -299,11 +297,12 @@ export function dropdowns(c: Context) {
     flags,
     retaskStatuses: reviews,
     visibility: c.client ? [] : visibility,
-    permittedStatuses:
-      c.client || !c.has('change_status')
+    permittedStatuses: c.manager
+      ? statuses
+      : !c.has('change_status')
         ? []
         : statuses.filter(
-            (s) => c.admin || ![Status.CANCELLED, Status.NOT_STARTED].includes(s.value as Status),
+            (s) => ![Status.CANCELLED, Status.NOT_STARTED].includes(s.value as Status),
           ),
   };
 }

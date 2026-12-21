@@ -7,6 +7,8 @@ import { validate } from '../middlewares/validate.middleware';
 import { spreadsheet } from '../middlewares/spreadsheet.middleware';
 import { uuid, idParams } from '../validators/common.validator';
 import { actionTrackerKey } from '../constants/permissions';
+import { ApiError } from '../utils/api-error';
+import * as repo from '../repositories/action-tracker.repository';
 import * as c from '../controllers/action-tracker.controller';
 import * as v from '../validators/action-tracker.validator';
 const file = spreadsheet(
@@ -65,7 +67,13 @@ router.use(
   c.guard,
 );
 router.use(work);
-const admin = permit({ superOnly: true, all: [actionTrackerKey + '.view'] });
+const admin: RequestHandler = (req, res, next) => {
+  const ctx = repo.context(res.locals.project, req.access!);
+  if (!ctx.manager) {
+    throw new ApiError(403, 'Manager access required.', 'ACTION_EDIT_RESTRICTED');
+  }
+  next();
+};
 const requestId = validate(
   z.strictObject({ projectId: uuid, requestId: uuid }),
   'params',

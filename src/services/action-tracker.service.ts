@@ -140,8 +140,8 @@ function validateFields(
   }
 }
 export async function create(m: EntityManager, c: Context, input: z.infer<typeof v.createSchema>) {
-  if (!c.admin && (!c.client || input.assignedTo || input.estimatedHours))
-    reject('ACTION_ASSIGNMENT_RESTRICTED', 'Only Super Admin can assign or estimate work.', 403);
+  if (!c.manager && ((input.assignedTo && input.assignedTo !== c.user) || (input.estimatedHours !== undefined && input.assignedTo !== c.user)))
+    reject('ACTION_ASSIGNMENT_RESTRICTED', 'Only managers can assign work to other employees.', 403);
   const row = {
     ...input,
     dateRaised: c.day,
@@ -223,25 +223,16 @@ export async function mutate(
     if (result.affected) await event('RETASK_REJECTED', { reason });
   };
   const previous = repo.previouslyAssigned(a);
-  if (!c.admin) {
-    if (bulk) reject('ACTION_EDIT_RESTRICTED', 'Bulk management requires Super Admin.', 403);
-    if (c.client) {
-      if (kind === 'edit' && previous)
-        reject(
-          'RETASK_APPROVAL_REQUIRED',
-          'This action has already been assigned. Submit a change request for approval.',
-          403,
-        );
-      if (kind === 'delete' && previous)
-        reject(
-          'ASSIGNED_ACTION_DELETE_RESTRICTED',
-          'Only Super Admin can delete an assigned action.',
-          403,
-        );
-      if (!['edit', 'delete', 'withdraw', 'request'].includes(kind))
-        reject('ACTION_EDIT_RESTRICTED', 'Operation restricted.', 403);
-    } else if (!['status', 'update'].includes(kind))
-      reject('ACTION_EDIT_RESTRICTED', 'Employee access is limited to progress updates.', 403);
+  if (!c.manager) {
+    if (bulk) reject('ACTION_EDIT_RESTRICTED', 'Bulk management requires manager access.', 403);
+    if (kind === 'delete' && previous)
+      reject(
+        'ASSIGNED_ACTION_DELETE_RESTRICTED',
+        'Only managers can delete an assigned action.',
+        403,
+      );
+    if (!['edit', 'status', 'update', 'delete'].includes(kind))
+      reject('ACTION_EDIT_RESTRICTED', 'Employee access is limited to own task updates.', 403);
   }
   if (kind === 'delete') {
     await close('Action deleted.');
@@ -331,7 +322,7 @@ export async function mutate(
   if (next) {
     if (opening) {
       if (
-        !c.admin ||
+        !c.manager ||
         a.status !== Status.COMPLETED ||
         [Status.COMPLETED, Status.CANCELLED].includes(next)
       )
@@ -340,12 +331,12 @@ export async function mutate(
     } else if (
       a.status === Status.COMPLETED ||
       a.status === Status.CANCELLED ||
-      (!c.admin && [Status.NOT_STARTED, Status.CANCELLED].includes(next))
+      (!c.manager && [Status.NOT_STARTED, Status.CANCELLED].includes(next))
     )
       reject('INVALID_STATUS_TRANSITION', 'Transition restricted.', 409);
     if (next !== Status.CANCELLED && !result.ownerId)
       reject('ACTION_NOT_ASSIGNED', 'Assign an employee first.', 409);
-    if (next !== Status.CANCELLED && c.admin && !assignedTo && result.ownerId)
+    if (next !== Status.CANCELLED && c.manager && !assignedTo && result.ownerId)
       await requireOwner(m, c, result.ownerId);
     change.status = next;
     change.completedAt = next === Status.COMPLETED ? now : null;
