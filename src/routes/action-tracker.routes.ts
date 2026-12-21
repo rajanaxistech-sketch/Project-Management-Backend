@@ -71,7 +71,7 @@ const requestId = validate(
   'params',
   'INVALID_REQUEST',
 );
-router.get('/assignees', admin, parse(v.list, 'query'), c.read('assignees'));
+router.get('/assignees', parse(v.list, 'query'), c.read('assignees'));
 router.get('/retask-requests', parse(v.requests, 'query'), c.read('requests'));
 router.get('/retask-requests/:requestId', requestId, c.read('request'));
 router.patch(

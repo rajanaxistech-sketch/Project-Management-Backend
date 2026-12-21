@@ -127,7 +127,6 @@ function filtered(m: EntityManager, c: Context, q: Partial<Query>) {
     .leftJoin(Retask, 'pending', "pending.actionId=a.id AND pending.status='PENDING'")
     .leftJoin(Update, 'n', 'n.id = ' + latest)
     .where('a.projectId = :projectId AND a.deletedAt IS NULL')
-    .andWhere(scope(c))
     .setParameters({
       projectId: project.id,
       projectName: project.name,
@@ -272,8 +271,7 @@ export async function history(c: Context, id: string, q: Pick<Query, 'page' | 'l
     .where('a.projectId = :projectId AND a.id = :id AND a.deletedAt IS NULL', {
       projectId: c.project.id,
       id,
-    })
-    .andWhere(scope(c), { actor: c.user });
+    });
   if (c.client) qb.andWhere("n.visibility='CLIENT_VISIBLE'");
   const total = await qb.getCount();
   const rows = await qb
@@ -314,8 +312,7 @@ export async function timeline(c: Context, id: string, q: Query) {
   const qb = source
     .createQueryBuilder(ActionActivity, 'e')
     .innerJoin('e.item', 'a')
-    .where({ projectId: c.project.id, actionId: id })
-    .andWhere(scope(c), { actor: c.user });
+    .where({ projectId: c.project.id, actionId: id });
   if (c.client) qb.andWhere("(e.eventType <> 'UPDATE_ADDED' OR e.noteVisibility='CLIENT_VISIBLE')");
   if (!c.admin && !c.client) qb.andWhere("e.eventType NOT LIKE 'RETASK%'");
   const [events, total] = await qb
