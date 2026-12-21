@@ -27,75 +27,76 @@ const flag = z.enum(['true', 'false']).transform((v) => v === 'true');
 export const local =
   APP_ENV === 'local'
     ? validate(
-        z.object({
-          LOCAL_DB_HOST: required,
-          LOCAL_DB_PORT: port,
-          LOCAL_DB_INSTANCE: z.literal('').optional(),
-          LOCAL_DB_USERNAME: required,
-          LOCAL_DB_PASSWORD: z.string().min(1),
-          LOCAL_DB_NAME: required,
-          LOCAL_DB_ENCRYPT: flag,
-          LOCAL_DB_TRUST_SERVER_CERTIFICATE: flag,
-          LOCAL_DB_SYNCHRONIZE: flag,
-        }),
-        file,
-      )
+      z.object({
+        LOCAL_DB_HOST: required,
+        LOCAL_DB_PORT: port,
+        LOCAL_DB_INSTANCE: z.literal('').optional(),
+        LOCAL_DB_USERNAME: required,
+        LOCAL_DB_PASSWORD: z.string().min(1),
+        LOCAL_DB_NAME: required,
+        LOCAL_DB_ENCRYPT: flag,
+        LOCAL_DB_TRUST_SERVER_CERTIFICATE: flag,
+        LOCAL_DB_SYNCHRONIZE: flag,
+      }),
+      file,
+    )
     : null;
 const stageMssql =
   !local && ('DB_SERVER' in file || 'DB_USER' in file || 'DB_ENCRYPT' in file)
     ? validate(
-        z.object({
-          DB_SERVER: required,
-          DB_PORT: port,
-          DB_USER: required,
-          DB_PASSWORD: z.string().min(1),
-          DB_NAME: required,
-          DB_ENCRYPT: flag,
-          DB_TRUST_SERVER_CERTIFICATE: flag,
-        }),
-        file,
-      )
+      z.object({
+        DB_SERVER: required,
+        DB_PORT: port,
+        DB_USER: required,
+        DB_PASSWORD: z.string().min(1),
+        DB_NAME: required,
+        DB_ENCRYPT: flag,
+        DB_TRUST_SERVER_CERTIFICATE: flag,
+      }),
+      file,
+    )
     : null;
 export const mssql = local
   ? {
-      encrypt: local.LOCAL_DB_ENCRYPT,
-      trustServerCertificate: local.LOCAL_DB_TRUST_SERVER_CERTIFICATE,
-    }
+    encrypt: local.LOCAL_DB_ENCRYPT,
+    trustServerCertificate: local.LOCAL_DB_TRUST_SERVER_CERTIFICATE,
+  }
   : stageMssql
     ? {
-        encrypt: stageMssql.DB_ENCRYPT,
-        trustServerCertificate: stageMssql.DB_TRUST_SERVER_CERTIFICATE,
-      }
+      encrypt: stageMssql.DB_ENCRYPT,
+      trustServerCertificate: stageMssql.DB_TRUST_SERVER_CERTIFICATE,
+    }
     : null;
 export const db = local
   ? {
-      DB_HOST: local.LOCAL_DB_HOST,
-      DB_PORT: local.LOCAL_DB_PORT,
-      DB_USERNAME: local.LOCAL_DB_USERNAME,
-      DB_PASSWORD: local.LOCAL_DB_PASSWORD,
-      DB_NAME: local.LOCAL_DB_NAME,
-      DB_SSL: false,
-    }
+    DB_HOST: local.LOCAL_DB_HOST,
+    DB_PORT: local.LOCAL_DB_PORT,
+    DB_USERNAME: local.LOCAL_DB_USERNAME,
+    DB_PASSWORD: local.LOCAL_DB_PASSWORD,
+    DB_NAME: local.LOCAL_DB_NAME,
+    DB_SSL: false,
+  }
   : stageMssql
     ? {
-        DB_HOST: stageMssql.DB_SERVER,
-        DB_PORT: stageMssql.DB_PORT,
-        DB_USERNAME: stageMssql.DB_USER,
-        DB_PASSWORD: stageMssql.DB_PASSWORD,
-        DB_NAME: stageMssql.DB_NAME,
-        DB_SSL: false,
-      }
+      DB_HOST: stageMssql.DB_SERVER,
+      DB_PORT: stageMssql.DB_PORT,
+      DB_USERNAME: stageMssql.DB_USER,
+      DB_PASSWORD: stageMssql.DB_PASSWORD,
+      DB_NAME: stageMssql.DB_NAME,
+      DB_SSL: false,
+    }
     : validate(
-        z.object({
-          DB_HOST: required,
-          DB_PORT: port,
-          DB_USERNAME: required,
-          DB_PASSWORD: z.string().min(1),
-          DB_NAME: required,
-          DB_SSL: z.enum(['true', 'false']).transform((v) => v === 'true'),
-        }),
-        file,
-      );
+      z.object({
+        DB_HOST: required,
+        DB_PORT: port,
+        DB_USERNAME: required,
+        DB_PASSWORD: z.string().min(1),
+        DB_NAME: required,
+        DB_SSL: z.enum(['true', 'false']).transform((v) => v === 'true'),
+      }),
+      file,
+    );
+
 export function encryptionSetting(name: string) {
   const value = process.env[name] ?? file[name];
   if (
