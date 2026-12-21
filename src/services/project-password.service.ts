@@ -29,14 +29,27 @@ export function checkProject(a: Access, projectId: string) {
 export function manager(a: Access) {
   return a.isSuperAdmin || a.permissions.includes(menu + 'manage_access');
 }
+export function hasImplicitAccess(a: Access) {
+  return manager(a) || a.account.role.seedKey === 'client';
+}
 export async function requireGrant(m: EntityManager, a: Access, passwordId: string) {
   const grant = await m.findOneBy(PasswordGrant, {
     passwordId,
     userId: a.account.id,
     revokedAt: IsNull(),
   });
-  if (!grant) throw new ApiError(403, 'Credential access denied', 'PASSWORD_ACCESS_DENIED');
-  return grant;
+  if (grant) return grant;
+  if (hasImplicitAccess(a)) {
+    const id = randomUUID();
+    await m.insert(PasswordGrant, {
+      id,
+      passwordId,
+      userId: a.account.id,
+      createdBy: a.account.id,
+    });
+    return m.findOneByOrFail(PasswordGrant, { id });
+  }
+  throw new ApiError(403, 'Credential access denied', 'PASSWORD_ACCESS_DENIED');
 }
 function dto(a: Access, p: Credential, granted: boolean) {
   const {
@@ -70,17 +83,18 @@ function dto(a: Access, p: Credential, granted: boolean) {
     passwordMasked: '********',
     canEdit: allowed('edit'),
     canDelete: allowed('delete'),
-    canReveal: granted && isActive && allowed('reveal'),
+    canReveal: (granted || hasImplicitAccess(a)) && isActive && allowed('reveal'),
     canChangeStatus: allowed('change_status'),
   };
 }
 export async function list(a: Access, projectId: string, q: Query) {
-  const [rows, total] = await credentials(projectId, q, manager(a) ? undefined : a.account.id);
+  const implicit = hasImplicitAccess(a);
+  const [rows, total] = await credentials(projectId, q, implicit ? undefined : a.account.id);
   const grants = rows.length
     ? await source.manager.findBy(PasswordGrant, {
         passwordId: In(rows.map((r) => r.id)),
         revokedAt: IsNull(),
-        ...(!manager(a) ? { userId: a.account.id } : {}),
+        ...(!implicit ? { userId: a.account.id } : {}),
       })
     : [];
   return {
@@ -97,12 +111,13 @@ export async function list(a: Access, projectId: string, q: Query) {
   };
 }
 export async function details(a: Access, projectId: string, id: string) {
-  if (!manager(a)) await requireGrant(source.manager, a, id);
+  const implicit = hasImplicitAccess(a);
+  if (!implicit) await requireGrant(source.manager, a, id);
   const p = await credential(source.manager, projectId, id, 'read');
   const recipients = await source.manager.findBy(PasswordGrant, {
     passwordId: id,
     revokedAt: IsNull(),
-    ...(!manager(a) ? { userId: a.account.id } : {}),
+    ...(!implicit ? { userId: a.account.id } : {}),
   });
   const userMap = await resolveUsers(source.manager, [
     p.createdBy,
