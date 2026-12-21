@@ -47,6 +47,32 @@ const text = (n: number) =>
     .string()
     .max(n)
     .refine((s) => !/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(s), 'Unsupported control character');
+const asset = z
+  .string()
+  .trim()
+  .max(2048)
+  .regex(/^https?:\/\/[^/\s\\?#@]+(?:[/?#][^\s\\]*)?$/i)
+  .refine((s) => {
+    try {
+      const u = new URL(s);
+      return !!u.hostname && !u.username && !u.password && !/[\x00-\x1f]/.test(s);
+    } catch {
+      return false;
+    }
+  }, 'Invalid asset URL')
+  .nullish();
+function canonical<T extends { link?: string | null; driveLocation?: string | null }>(
+  { driveLocation, ...rest }: T,
+  ctx: z.RefinementCtx,
+) {
+  if (driveLocation !== undefined && rest.link !== undefined && driveLocation !== rest.link)
+    ctx.addIssue({
+      code: 'custom',
+      path: ['conflictingLinks'],
+      message: 'Drive Location and Link must match',
+    });
+  return { ...rest, ...(driveLocation !== undefined ? { link: driveLocation } : {}) };
+}
 const metadata = {
   format: z.enum(formats),
   focus: text(255)
@@ -57,13 +83,8 @@ const metadata = {
   measureAfter7Days: text(1000).nullish(),
   caption: text(10000).nullish(),
   hashtags: text(5000).nullish(),
-  link: z
-    .string()
-    .trim()
-    .max(2048)
-    .regex(/^https?:\/\/[^\s\\]+$/i)
-    .pipe(z.url({ protocol: /^https?$/ }))
-    .nullish(),
+  link: asset,
+  driveLocation: asset,
 };
 const publication = {
   status: z.enum(statuses),
@@ -88,11 +109,13 @@ export const create = z
     path: ['publishedAt'],
     message: 'Only published content accepts publishedAt',
   })
+  .transform(canonical)
   .transform((v, ctx) => ({ ...v, scheduledAt: scheduled(v, ctx) }));
 export const edit = z
   .strictObject(metadata)
   .partial()
-  .refine((v) => Object.keys(v).length > 0);
+  .refine((v) => Object.keys(v).length > 0)
+  .transform(canonical);
 export const move = z.strictObject({ ...when, timezone: timezone.optional() });
 export const change = z.strictObject(publication).refine(validPublication);
 const ids = z
@@ -148,9 +171,31 @@ export const codes: Record<string, string> = {
   format: 'INVALID_CONTENT_FORMAT',
   platform: 'INVALID_CONTENT_PLATFORM',
   status: 'INVALID_CONTENT_STATUS',
-  link: 'INVALID_CONTENT_LINK',
+  link: 'INVALID_DRIVE_LOCATION',
+  driveLocation: 'INVALID_DRIVE_LOCATION',
+  conflictingLinks: 'CONFLICTING_DRIVE_LOCATION_FIELDS',
+  confirmReplacement: 'CONTENT_CALENDAR_CONFIRMATION_REQUIRED',
+  previewToken: 'CONTENT_CALENDAR_PREVIEW_REQUIRED',
   headline: 'HEADLINE_REQUIRED',
   focus: 'FOCUS_REQUIRED',
   fromDate: 'INVALID_DATE_RANGE',
   toDate: 'INVALID_DATE_RANGE',
 };
+
+export const reupload = upload.extend({
+  importMode: z.literal('ALL_OR_NOTHING').default('ALL_OR_NOTHING'),
+});
+export const confirm = reupload.extend({
+  confirmReplacement: z.literal('true'),
+  previewToken: z.string().min(1).max(256),
+});
+export const history = z
+  .strictObject({
+    page: listFields.page,
+    limit: listFields.limit.default(10),
+    fromDate: date.optional(),
+    toDate: date.optional(),
+    performedBy: uuid.optional(),
+    status: z.enum(['SUCCESS', 'FAILED']).optional(),
+  })
+  .refine((q) => !q.fromDate || !q.toDate || q.fromDate <= q.toDate);

@@ -1,10 +1,15 @@
 import { RequestHandler } from 'express';
 import multer from 'multer';
 import { ApiError } from '../utils/api-error';
-export function spreadsheet(ext: RegExp, mimes: Set<string>, message: string): RequestHandler {
+export function spreadsheet(
+  ext: RegExp,
+  mimes: Set<string>,
+  message: string,
+  fields = 4,
+): RequestHandler {
   const upload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024 + 1, files: 1, fields: 4, fieldSize: 256, parts: 6 },
+    limits: { fileSize: 5 * 1024 * 1024 + 1, files: 1, fields, fieldSize: 256, parts: fields + 2 },
     fileFilter: (_req, file, cb) => {
       const mime = String(file.mimetype || '').toLowerCase();
       if (!ext.test(file.originalname) || !mimes.has(mime))

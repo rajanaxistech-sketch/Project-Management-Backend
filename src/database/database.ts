@@ -1,3 +1,4 @@
+import { calendarPreflight } from './calendar-v8';
 import { WorkspaceV71798156800000, preflight } from './v7-upgrade';
 import { initialCompany } from '../config/env';
 import { PasswordCategoryV61798070400000 } from './password-category-upgrade';
@@ -11,6 +12,7 @@ void run(async () => {
     const runner = source.createQueryRunner();
     try {
       await preflight(runner);
+      await calendarPreflight(runner);
     } finally {
       await runner.release();
     }

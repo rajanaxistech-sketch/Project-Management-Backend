@@ -8,7 +8,7 @@ import { formats, statuses } from '../constants/content-calendar';
 import { ApiError } from '../utils/api-error';
 
 export async function records(m: EntityManager, projectId: string, ids: string[]) {
-  const rows = await m.findBy(Content, { projectId, id: In(ids) });
+  const rows = await m.findBy(Content, { projectId, isActive: true, id: In(ids) });
   if (rows.length !== ids.length)
     throw new ApiError(404, 'Content not found.', 'CONTENT_NOT_FOUND');
   return rows;
@@ -18,7 +18,7 @@ const overdue = '(' + working + ' AND c.scheduledAt < :now)';
 export function filtered(projectId: string, q: Query, now: Date) {
   const query = source
     .createQueryBuilder(Content, 'c')
-    .where({ projectId })
+    .where({ projectId, isActive: true })
     .setParameter('now', now);
   for (const key of ['format', 'status', 'platform', 'source'] as const)
     if (q[key]) query.andWhere({ [key]: q[key] });

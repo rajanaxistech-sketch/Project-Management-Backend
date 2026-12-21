@@ -7106,518 +7106,42 @@
           ]
         },
         {
-          "name": "Content Calendar",
+          "name": "Content Calendar V8",
           "item": [
             {
-              "name": "Create Content",
-              "request": {
-                "method": "POST",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar",
-                "description": "Create Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"publishDate\": \"2026-12-15\",\n  \"publishTime\": \"12:30\",\n  \"timezone\": \"Europe/London\",\n  \"platform\": \"INSTAGRAM\",\n  \"format\": \"STATIC\",\n  \"focus\": \"Full range\",\n  \"headline\": \"What's your type?\",\n  \"businessGoal\": \"Learn which format shoppers prefer.\",\n  \"measureAfter7Days\": \"Comments by format\",\n  \"status\": \"CHECK_BRIEF\",\n  \"caption\": \"Explore the range.\",\n  \"hashtags\": \"#Wellness\",\n  \"link\": \"https://drive.google.com/\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));",
-                      "if (pm.response.code === 201) pm.environment.set(\"contentId\",pm.response.json().data.id);"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 201,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Create Content\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Conflict",
-                  "code": 409,
-                  "status": "Conflict",
-                  "body": "{\n  \"success\": false,\n  \"code\": \"CONTENT_ALREADY_EXISTS\",\n  \"message\": \"Record already exists.\"\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Bad Request",
-                  "code": 400,
-                  "status": "Bad Request",
-                  "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_PUBLISH_TIME\",\n  \"message\": \"Validation failed\",\n  \"errors\": [\n    {\n      \"field\": \"publishTime\",\n      \"message\": \"Invalid time\"\n    }\n  ]\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Get All Content",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar?page=1&limit=10&sortBy=publishDate&sortOrder=ASC&platform=INSTAGRAM",
-                "description": "Get All Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Get All Content\",\n  \"data\": [\n    {\n      \"publishDate\": \"2026-12-15\",\n      \"publishTime\": \"12:30\",\n      \"timezone\": \"Europe/London\",\n      \"platform\": \"INSTAGRAM\",\n      \"format\": \"STATIC\",\n      \"focus\": \"Full range\",\n      \"headline\": \"What's your type?\",\n      \"businessGoal\": \"Learn which format shoppers prefer.\",\n      \"measureAfter7Days\": \"Comments by format\",\n      \"status\": \"CHECK_BRIEF\",\n      \"caption\": \"Explore the range.\",\n      \"hashtags\": \"#Wellness\",\n      \"link\": \"https://drive.google.com/\",\n      \"projectId\": \"{{projectId}}\",\n      \"id\": \"{{contentId}}\",\n      \"source\": \"MANUAL\",\n      \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n      \"reviewDate\": null,\n      \"isReviewDue\": false,\n      \"isOverdue\": false,\n      \"canEdit\": true,\n      \"canDelete\": true,\n      \"canReschedule\": true\n    }\n  ],\n  \"pagination\": {\n    \"page\": 1,\n    \"limit\": 10,\n    \"total\": 1,\n    \"totalPages\": 1\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Get Content Details",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
-                "description": "Get Content Details for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Get Content Details\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Update Content",
-              "request": {
-                "method": "PATCH",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
-                "description": "Update Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"caption\": \"New caption\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Update Content\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"New caption\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Delete Content",
-              "request": {
-                "method": "DELETE",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
-                "description": "Delete Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Delete Content\",\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Update Content Status",
-              "request": {
-                "method": "PATCH",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/status",
-                "description": "Update Content Status for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"status\": \"READY\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Update Content Status\",\n  \"data\": {\n    \"publishDate\": \"2026-12-15\",\n    \"publishTime\": \"12:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"READY\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Reschedule Content",
-              "request": {
-                "method": "PATCH",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/reschedule",
-                "description": "Reschedule Content for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"publishDate\": \"2026-12-20\",\n  \"publishTime\": \"15:30\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Reschedule Content\",\n  \"data\": {\n    \"publishDate\": \"2026-12-20\",\n    \"publishTime\": \"15:30\",\n    \"timezone\": \"Europe/London\",\n    \"platform\": \"INSTAGRAM\",\n    \"format\": \"STATIC\",\n    \"focus\": \"Full range\",\n    \"headline\": \"What's your type?\",\n    \"businessGoal\": \"Learn which format shoppers prefer.\",\n    \"measureAfter7Days\": \"Comments by format\",\n    \"status\": \"CHECK_BRIEF\",\n    \"caption\": \"Explore the range.\",\n    \"hashtags\": \"#Wellness\",\n    \"link\": \"https://drive.google.com/\",\n    \"projectId\": \"{{projectId}}\",\n    \"id\": \"{{contentId}}\",\n    \"source\": \"MANUAL\",\n    \"scheduledAt\": \"2026-12-20T15:30:00.000Z\",\n    \"reviewDate\": null,\n    \"isReviewDue\": false,\n    \"isOverdue\": false,\n    \"canEdit\": true,\n    \"canDelete\": true,\n    \"canReschedule\": true\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Calendar View",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/calendar?fromDate={{fromDate}}&toDate={{toDate}}",
-                "description": "Calendar View for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Calendar View\",\n  \"data\": [\n    {\n      \"date\": \"2026-12-15\",\n      \"total\": 1,\n      \"contents\": [\n        {\n          \"publishDate\": \"2026-12-15\",\n          \"publishTime\": \"12:30\",\n          \"timezone\": \"Europe/London\",\n          \"platform\": \"INSTAGRAM\",\n          \"format\": \"STATIC\",\n          \"focus\": \"Full range\",\n          \"headline\": \"What's your type?\",\n          \"businessGoal\": \"Learn which format shoppers prefer.\",\n          \"measureAfter7Days\": \"Comments by format\",\n          \"status\": \"CHECK_BRIEF\",\n          \"caption\": \"Explore the range.\",\n          \"hashtags\": \"#Wellness\",\n          \"link\": \"https://drive.google.com/\",\n          \"projectId\": \"{{projectId}}\",\n          \"id\": \"{{contentId}}\",\n          \"source\": \"MANUAL\",\n          \"scheduledAt\": \"2026-12-15T12:30:00.000Z\",\n          \"reviewDate\": null,\n          \"isReviewDue\": false,\n          \"isOverdue\": false,\n          \"canEdit\": true,\n          \"canDelete\": true,\n          \"canReschedule\": true\n        }\n      ]\n    }\n  ]\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Content Summary",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/summary?fromDate={{fromDate}}&toDate={{toDate}}",
-                "description": "Content Summary for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Content Summary\",\n  \"data\": {\n    \"totalContent\": 1,\n    \"checkBrief\": 1,\n    \"planned\": 0,\n    \"inProgress\": 0,\n    \"ready\": 0,\n    \"published\": 0,\n    \"cancelled\": 0,\n    \"overdue\": 0,\n    \"upcoming\": 1,\n    \"reviewDue\": 0,\n    \"formats\": {\n      \"static\": 1,\n      \"reel\": 0,\n      \"carousel\": 0\n    }\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Dropdown Values",
-              "request": {
-                "method": "GET",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/dropdowns",
-                "description": "Dropdown Values for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate."
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Dropdown Values\",\n  \"data\": {\n    \"formats\": [\n      {\n        \"value\": \"STATIC\",\n        \"label\": \"Static\"\n      },\n      {\n        \"value\": \"REEL\",\n        \"label\": \"Reel\"\n      },\n      {\n        \"value\": \"CAROUSEL\",\n        \"label\": \"Carousel\"\n      }\n    ],\n    \"statuses\": [\n      {\n        \"value\": \"CHECK_BRIEF\",\n        \"label\": \"Check Brief\"\n      },\n      {\n        \"value\": \"PLANNED\",\n        \"label\": \"Planned\"\n      },\n      {\n        \"value\": \"IN_PROGRESS\",\n        \"label\": \"In Progress\"\n      },\n      {\n        \"value\": \"READY\",\n        \"label\": \"Ready\"\n      },\n      {\n        \"value\": \"PUBLISHED\",\n        \"label\": \"Published\"\n      },\n      {\n        \"value\": \"CANCELLED\",\n        \"label\": \"Cancelled\"\n      }\n    ],\n    \"platforms\": [\n      {\n        \"value\": \"INSTAGRAM\",\n        \"label\": \"Instagram\"\n      }\n    ],\n    \"defaultTimezone\": \"Europe/London\"\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Bulk Status Update",
-              "request": {
-                "method": "PATCH",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/status",
-                "description": "Bulk Status Update for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ],\n  \"status\": \"READY\"\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Status Update\",\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Bulk Delete",
-              "request": {
-                "method": "DELETE",
-                "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/delete",
-                "description": "Bulk Delete for the authorized project. List filters include search, status, format, platform, source, isOverdue, fromDate and toDate.",
-                "body": {
-                  "mode": "raw",
-                  "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ]\n}",
-                  "options": {
-                    "raw": {
-                      "language": "json"
-                    }
-                  }
-                }
-              },
-              "event": [
-                {
-                  "listen": "test",
-                  "script": {
-                    "type": "text/javascript",
-                    "exec": [
-                      "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                      "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
-                    ]
-                  }
-                }
-              ],
-              "response": [
-                {
-                  "name": "Success",
-                  "code": 200,
-                  "status": "Success",
-                  "body": "{\n  \"success\": true,\n  \"message\": \"Bulk Delete\",\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}",
-                  "_postman_previewlanguage": "json"
-                },
-                {
-                  "name": "Forbidden",
-                  "code": 403,
-                  "status": "Forbidden",
-                  "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                  "_postman_previewlanguage": "json"
-                }
-              ]
-            },
-            {
-              "name": "Excel Management",
+              "name": "Content Management",
               "item": [
                 {
-                  "name": "Download Excel Template",
+                  "name": "Create Content",
                   "request": {
-                    "method": "GET",
-                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/template",
-                    "description": "Use Send and Download to save the XLSX response."
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"publishDate\": \"2027-01-05\",\n  \"publishTime\": \"15:30\",\n  \"timezone\": \"Europe/London\",\n  \"format\": \"CAROUSEL\",\n  \"focus\": \"Full range\",\n  \"headline\": \"Choose your format\",\n  \"status\": \"PLANNED\",\n  \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"publishDate\\\":\\\"2027-01-05\\\",\\\"publishTime\\\":\\\"15:30\\\",\\\"timezone\\\":\\\"Europe/London\\\",\\\"format\\\":\\\"CAROUSEL\\\",\\\"focus\\\":\\\"Full range\\\",\\\"headline\\\":\\\"Choose your format\\\",\\\"status\\\":\\\"PLANNED\\\",\\\"driveLocation\\\":\\\"https://drive.google.com/drive/folders/example?usp=sharing\\\"}\"\n~~~"
                   },
                   "event": [
                     {
@@ -7625,53 +7149,76 @@
                       "script": {
                         "type": "text/javascript",
                         "exec": [
-                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                          "pm.test(\"XLSX\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"));"
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "if(pm.response.code===201) pm.collectionVariables.set('contentId',pm.response.json().data.id);",
+                          "if(pm.response.code < 300 && pm.environment.has('contentId')) pm.environment.set('contentId',pm.response.json().data.id);"
                         ]
                       }
                     }
                   ],
                   "response": [
                     {
-                      "name": "Forbidden",
-                      "code": 403,
-                      "status": "Forbidden",
-                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                      "_postman_previewlanguage": "json"
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"publishDate\": \"2027-01-05\",\n  \"publishTime\": \"15:30\",\n  \"timezone\": \"Europe/London\",\n  \"format\": \"CAROUSEL\",\n  \"focus\": \"Full range\",\n  \"headline\": \"Choose your format\",\n  \"status\": \"PLANNED\",\n  \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"publishDate\\\":\\\"2027-01-05\\\",\\\"publishTime\\\":\\\"15:30\\\",\\\"timezone\\\":\\\"Europe/London\\\",\\\"format\\\":\\\"CAROUSEL\\\",\\\"focus\\\":\\\"Full range\\\",\\\"headline\\\":\\\"Choose your format\\\",\\\"status\\\":\\\"PLANNED\\\",\\\"driveLocation\\\":\\\"https://drive.google.com/drive/folders/example?usp=sharing\\\"}\"\n~~~"
+                      },
+                      "status": "Created",
+                      "code": 201,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{contentId}}\",\n    \"publishDate\": \"2027-01-05\",\n    \"publishTime\": \"15:30\",\n    \"timezone\": \"Europe/London\",\n    \"format\": \"CAROUSEL\",\n    \"focus\": \"Full range\",\n    \"headline\": \"Choose your format\",\n    \"status\": \"PLANNED\",\n    \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n  }\n}"
                     }
                   ]
                 },
                 {
-                  "name": "Preview Excel",
+                  "name": "Get All Content",
                   "request": {
-                    "method": "POST",
-                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
-                    "description": "In Body > form-data select a local .xlsx for file. Preview first. Re-select it to import. Confirm scheduled publication only for verified historical records.",
-                    "body": {
-                      "mode": "formdata",
-                      "formdata": [
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar?page=1&limit=10&status=PLANNED&sortBy=publishDate&sortOrder=ASC",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
                         {
-                          "key": "file",
-                          "type": "file",
-                          "src": []
-                        },
-                        {
-                          "key": "timezone",
-                          "value": "Europe/London",
-                          "type": "text"
-                        },
-                        {
-                          "key": "platform",
-                          "value": "INSTAGRAM",
-                          "type": "text"
-                        },
-                        {
-                          "key": "confirmScheduledPublication",
-                          "value": "false",
-                          "type": "text"
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
                         }
                       ]
-                    }
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL?page=1&limit=10&status=PLANNED&sortBy=publishDate&sortOrder=ASC\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
                   },
                   "event": [
                     {
@@ -7688,24 +7235,1144 @@
                   "response": [
                     {
                       "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar?page=1&limit=10&status=PLANNED&sortBy=publishDate&sortOrder=ASC",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL?page=1&limit=10&status=PLANNED&sortBy=publishDate&sortOrder=ASC\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
                       "code": 200,
-                      "status": "Success",
-                      "body": "{\n  \"success\": true,\n  \"message\": \"Preview Excel\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"invalidRows\": 0,\n    \"duplicateRows\": 0,\n    \"errors\": [],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"canImport\": true,\n    \"preview\": [\n      {\n        \"rowNumber\": 7,\n        \"publishDate\": \"2026-12-15\",\n        \"publishTime\": \"12:30\",\n        \"timezone\": \"Europe/London\",\n        \"platform\": \"INSTAGRAM\",\n        \"format\": \"STATIC\",\n        \"focus\": \"Full range\",\n        \"headline\": \"What's your type?\",\n        \"businessGoal\": \"Learn which format shoppers prefer.\",\n        \"measureAfter7Days\": \"Comments by format\",\n        \"status\": \"CHECK_BRIEF\",\n        \"caption\": \"Explore the range.\",\n        \"hashtags\": \"#Wellness\",\n        \"link\": \"https://drive.google.com/\",\n        \"validationStatus\": \"VALID\"\n      }\n    ]\n  }\n}",
-                      "_postman_previewlanguage": "json"
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"publishDate\": \"2027-01-05\",\n      \"publishTime\": \"15:30\",\n      \"timezone\": \"Europe/London\",\n      \"format\": \"CAROUSEL\",\n      \"focus\": \"Full range\",\n      \"headline\": \"Choose your format\",\n      \"status\": \"PLANNED\",\n      \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n    }\n  ]\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Get Content Details",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"publishDate\": \"2027-01-05\",\n    \"publishTime\": \"15:30\",\n    \"timezone\": \"Europe/London\",\n    \"format\": \"CAROUSEL\",\n    \"focus\": \"Full range\",\n    \"headline\": \"Choose your format\",\n    \"status\": \"PLANNED\",\n    \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\",\n    \"canEdit\": true,\n    \"canReschedule\": true,\n    \"canChangeStatus\": true,\n    \"canDelete\": true\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Update Content",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"focus\": \"Campaign\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"focus\\\":\\\"Campaign\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"focus\": \"Campaign\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"focus\\\":\\\"Campaign\\\"}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{contentId}}\",\n    \"focus\": \"Campaign\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Update Drive Location",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"driveLocation\\\":\\\"https://drive.google.com/drive/folders/example?usp=sharing\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"driveLocation\\\":\\\"https://drive.google.com/drive/folders/example?usp=sharing\\\"}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{contentId}}\",\n    \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Update Published Content",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"caption\": \"Updated campaign caption\",\n  \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"caption\\\":\\\"Updated campaign caption\\\",\\\"driveLocation\\\":\\\"https://drive.google.com/drive/folders/example?usp=sharing\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"caption\": \"Updated campaign caption\",\n  \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"caption\\\":\\\"Updated campaign caption\\\",\\\"driveLocation\\\":\\\"https://drive.google.com/drive/folders/example?usp=sharing\\\"}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"status\": \"PUBLISHED\",\n    \"caption\": \"Updated campaign caption\",\n    \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Change Published Status",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/status",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"status\": \"PLANNED\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"status\\\":\\\"PLANNED\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/status",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"status\": \"PLANNED\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"status\\\":\\\"PLANNED\\\"}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{contentId}}\",\n    \"status\": \"PLANNED\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Reschedule Published Content",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/reschedule",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"publishDate\": \"2027-01-05\",\n  \"publishTime\": \"15:30\",\n  \"timezone\": \"Europe/London\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID/reschedule\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"publishDate\\\":\\\"2027-01-05\\\",\\\"publishTime\\\":\\\"15:30\\\",\\\"timezone\\\":\\\"Europe/London\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}/reschedule",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"publishDate\": \"2027-01-05\",\n  \"publishTime\": \"15:30\",\n  \"timezone\": \"Europe/London\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/$CONTENT_ID/reschedule\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"publishDate\\\":\\\"2027-01-05\\\",\\\"publishTime\\\":\\\"15:30\\\",\\\"timezone\\\":\\\"Europe/London\\\"}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{contentId}}\",\n    \"publishDate\": \"2027-01-05\",\n    \"publishTime\": \"15:30\",\n    \"timezone\": \"Europe/London\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Delete Content",
+                  "request": {
+                    "method": "DELETE",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request DELETE \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "DELETE",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/{{contentId}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request DELETE \"$CALENDAR_URL/$CONTENT_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Calendar View",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/calendar?fromDate={{fromDate}}&toDate={{toDate}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/calendar?fromDate=$FROM_DATE&toDate=$TO_DATE\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/calendar?fromDate={{fromDate}}&toDate={{toDate}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/calendar?fromDate=$FROM_DATE&toDate=$TO_DATE\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"date\": \"2027-01-05\",\n      \"total\": 1,\n      \"contents\": [\n        {\n          \"publishDate\": \"2027-01-05\",\n          \"publishTime\": \"15:30\",\n          \"timezone\": \"Europe/London\",\n          \"format\": \"CAROUSEL\",\n          \"focus\": \"Full range\",\n          \"headline\": \"Choose your format\",\n          \"status\": \"PLANNED\",\n          \"driveLocation\": \"https://drive.google.com/drive/folders/example?usp=sharing\"\n        }\n      ]\n    }\n  ]\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Content Summary",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/summary?fromDate={{fromDate}}&toDate={{toDate}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/summary?fromDate=$FROM_DATE&toDate=$TO_DATE\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/summary?fromDate={{fromDate}}&toDate={{toDate}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/summary?fromDate=$FROM_DATE&toDate=$TO_DATE\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"totalContent\": 12,\n    \"planned\": 6,\n    \"published\": 2,\n    \"checkBrief\": 4\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Dropdown Values",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/dropdowns",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/dropdowns\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/dropdowns",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/dropdowns\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"statuses\": [\n      {\n        \"value\": \"PLANNED\",\n        \"label\": \"Planned\"\n      },\n      {\n        \"value\": \"CHECK_BRIEF\",\n        \"label\": \"Check Brief\"\n      },\n      {\n        \"value\": \"IN_DESIGN\",\n        \"label\": \"In Design\"\n      },\n      {\n        \"value\": \"APPROVED\",\n        \"label\": \"Approved\"\n      },\n      {\n        \"value\": \"SCHEDULED\",\n        \"label\": \"Scheduled\"\n      },\n      {\n        \"value\": \"PUBLISHED\",\n        \"label\": \"Published\"\n      }\n    ],\n    \"canReuploadExcel\": true\n  }\n}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Excel Import",
+              "item": [
+                {
+                  "name": "Download V8 Template",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/template",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/template\" --header \"Authorization: Bearer $TOKEN\" --output content-calendar-v8-template.xlsx\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/template",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/template\" --header \"Authorization: Bearer $TOKEN\" --output content-calendar-v8-template.xlsx\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        }
+                      ],
+                      "body": ""
+                    }
+                  ]
+                },
+                {
+                  "name": "Preview XLSX",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "timezone",
+                          "type": "text",
+                          "value": "Europe/London"
+                        },
+                        {
+                          "key": "platform",
+                          "type": "text",
+                          "value": "INSTAGRAM"
+                        }
+                      ]
+                    },
+                    "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/preview\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsx\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "timezone",
+                              "type": "text",
+                              "value": "Europe/London"
+                            },
+                            {
+                              "key": "platform",
+                              "type": "text",
+                              "value": "INSTAGRAM"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/preview\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsx\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"totalRows\": 12,\n    \"validRows\": 12\n  }\n}"
                     },
                     {
-                      "name": "Forbidden",
-                      "code": 403,
-                      "status": "Forbidden",
-                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                      "_postman_previewlanguage": "json"
-                    },
-                    {
-                      "name": "Bad Request",
-                      "code": 400,
+                      "name": "Invalid Excel",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "timezone",
+                              "type": "text",
+                              "value": "Europe/London"
+                            },
+                            {
+                              "key": "platform",
+                              "type": "text",
+                              "value": "INSTAGRAM"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/preview\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsx\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                      },
                       "status": "Bad Request",
-                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid, encrypted or unsupported XLSX workbook.\"\n}",
-                      "_postman_previewlanguage": "json"
+                      "code": 400,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid Excel\"\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Preview XLSM",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "timezone",
+                          "type": "text",
+                          "value": "Europe/London"
+                        },
+                        {
+                          "key": "platform",
+                          "type": "text",
+                          "value": "INSTAGRAM"
+                        }
+                      ]
+                    },
+                    "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/preview\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "timezone",
+                              "type": "text",
+                              "value": "Europe/London"
+                            },
+                            {
+                              "key": "platform",
+                              "type": "text",
+                              "value": "INSTAGRAM"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/preview\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"totalRows\": 12,\n    \"validRows\": 12\n  }\n}"
+                    },
+                    {
+                      "name": "Invalid Excel",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/preview",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "timezone",
+                              "type": "text",
+                              "value": "Europe/London"
+                            },
+                            {
+                              "key": "platform",
+                              "type": "text",
+                              "value": "INSTAGRAM"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/preview\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                      },
+                      "status": "Bad Request",
+                      "code": 400,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid Excel\"\n}"
                     }
                   ]
                 },
@@ -7714,7 +8381,17 @@
                   "request": {
                     "method": "POST",
                     "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
-                    "description": "In Body > form-data select a local .xlsx for file. Preview first. Re-select it to import. Confirm scheduled publication only for verified historical records.",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -7724,27 +8401,13 @@
                           "src": []
                         },
                         {
-                          "key": "timezone",
-                          "value": "Europe/London",
-                          "type": "text"
-                        },
-                        {
-                          "key": "platform",
-                          "value": "INSTAGRAM",
-                          "type": "text"
-                        },
-                        {
-                          "key": "confirmScheduledPublication",
-                          "value": "false",
-                          "type": "text"
-                        },
-                        {
                           "key": "importMode",
-                          "value": "ALL_OR_NOTHING",
-                          "type": "text"
+                          "type": "text",
+                          "value": "ALL_OR_NOTHING"
                         }
                       ]
-                    }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/import\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"importMode=ALL_OR_NOTHING\"\n~~~"
                   },
                   "event": [
                     {
@@ -7761,31 +8424,89 @@
                   "response": [
                     {
                       "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "ALL_OR_NOTHING"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/import\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"importMode=ALL_OR_NOTHING\"\n~~~"
+                      },
+                      "status": "OK",
                       "code": 200,
-                      "status": "Success",
-                      "body": "{\n  \"success\": true,\n  \"message\": \"Import All Records\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"invalidRows\": 0,\n    \"duplicateRows\": 0,\n    \"errors\": [],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 1,\n    \"skippedRows\": 0\n  }\n}",
-                      "_postman_previewlanguage": "json"
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"importedRows\": 12,\n    \"skippedRows\": 0\n  }\n}"
                     },
                     {
-                      "name": "Forbidden",
-                      "code": 403,
-                      "status": "Forbidden",
-                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                      "_postman_previewlanguage": "json"
-                    },
-                    {
-                      "name": "Bad Request",
-                      "code": 400,
-                      "status": "Bad Request",
-                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid, encrypted or unsupported XLSX workbook.\"\n}",
-                      "_postman_previewlanguage": "json"
-                    },
-                    {
-                      "name": "Unprocessable Entity",
-                      "code": 422,
+                      "name": "Invalid rows",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "ALL_OR_NOTHING"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/import\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"importMode=ALL_OR_NOTHING\"\n~~~"
+                      },
                       "status": "Unprocessable Entity",
-                      "body": "{\n  \"success\": false,\n  \"code\": \"EXCEL_NO_VALID_RECORDS\",\n  \"message\": \"Import rejected.\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 0,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 0,\n    \"errors\": [\n      {\n        \"rowNumber\": 7,\n        \"field\": \"format\",\n        \"message\": \"Invalid format\"\n      }\n    ],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 0,\n    \"skippedRows\": 1\n  }\n}",
-                      "_postman_previewlanguage": "json"
+                      "code": 422,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"EXCEL_INVALID_ROWS\",\n  \"message\": \"Invalid rows\"\n}"
                     }
                   ]
                 },
@@ -7794,7 +8515,17 @@
                   "request": {
                     "method": "POST",
                     "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
-                    "description": "In Body > form-data select a local .xlsx for file. Preview first. Re-select it to import. Confirm scheduled publication only for verified historical records.",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
                     "body": {
                       "mode": "formdata",
                       "formdata": [
@@ -7804,27 +8535,13 @@
                           "src": []
                         },
                         {
-                          "key": "timezone",
-                          "value": "Europe/London",
-                          "type": "text"
-                        },
-                        {
-                          "key": "platform",
-                          "value": "INSTAGRAM",
-                          "type": "text"
-                        },
-                        {
-                          "key": "confirmScheduledPublication",
-                          "value": "false",
-                          "type": "text"
-                        },
-                        {
                           "key": "importMode",
-                          "value": "VALID_ONLY",
-                          "type": "text"
+                          "type": "text",
+                          "value": "VALID_ONLY"
                         }
                       ]
-                    }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/import\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"importMode=VALID_ONLY\"\n~~~"
                   },
                   "event": [
                     {
@@ -7841,31 +8558,89 @@
                   "response": [
                     {
                       "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "VALID_ONLY"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/import\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"importMode=VALID_ONLY\"\n~~~"
+                      },
+                      "status": "OK",
                       "code": 200,
-                      "status": "Success",
-                      "body": "{\n  \"success\": true,\n  \"message\": \"Import Valid Records Only\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 1,\n    \"invalidRows\": 0,\n    \"duplicateRows\": 0,\n    \"errors\": [],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 1,\n    \"skippedRows\": 0\n  }\n}",
-                      "_postman_previewlanguage": "json"
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"importedRows\": 12,\n    \"skippedRows\": 0\n  }\n}"
                     },
                     {
-                      "name": "Forbidden",
-                      "code": 403,
-                      "status": "Forbidden",
-                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                      "_postman_previewlanguage": "json"
-                    },
-                    {
-                      "name": "Bad Request",
-                      "code": 400,
-                      "status": "Bad Request",
-                      "body": "{\n  \"success\": false,\n  \"code\": \"INVALID_EXCEL_FILE\",\n  \"message\": \"Invalid, encrypted or unsupported XLSX workbook.\"\n}",
-                      "_postman_previewlanguage": "json"
-                    },
-                    {
-                      "name": "Unprocessable Entity",
-                      "code": 422,
+                      "name": "Invalid rows",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/import",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "importMode",
+                              "type": "text",
+                              "value": "VALID_ONLY"
+                            }
+                          ]
+                        },
+                        "description": "\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/import\" --header \"Authorization: Bearer $TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"importMode=VALID_ONLY\"\n~~~"
+                      },
                       "status": "Unprocessable Entity",
-                      "body": "{\n  \"success\": false,\n  \"code\": \"EXCEL_NO_VALID_RECORDS\",\n  \"message\": \"Import rejected.\",\n  \"data\": {\n    \"totalRows\": 1,\n    \"validRows\": 0,\n    \"invalidRows\": 1,\n    \"duplicateRows\": 0,\n    \"errors\": [\n      {\n        \"rowNumber\": 7,\n        \"field\": \"format\",\n        \"message\": \"Invalid format\"\n      }\n    ],\n    \"duplicates\": [],\n    \"warnings\": [],\n    \"importedRows\": 0,\n    \"skippedRows\": 1\n  }\n}",
-                      "_postman_previewlanguage": "json"
+                      "code": 422,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"EXCEL_INVALID_ROWS\",\n  \"message\": \"Invalid rows\"\n}"
                     }
                   ]
                 },
@@ -7873,8 +8648,490 @@
                   "name": "Export Excel",
                   "request": {
                     "method": "GET",
-                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/export?fromDate={{fromDate}}&toDate={{toDate}}&format=STATIC",
-                    "description": "Use Send and Download to save the XLSX response."
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/export",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/export\" --header \"Authorization: Bearer $TOKEN\" --output content-calendar-export.xlsx\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/export",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/export\" --header \"Authorization: Bearer $TOKEN\" --output content-calendar-export.xlsx\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        }
+                      ],
+                      "body": ""
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Excel Re-upload",
+              "item": [
+                {
+                  "name": "Preview Replacement",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/preview",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{superAdminToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "timezone",
+                          "type": "text",
+                          "value": "Europe/London"
+                        },
+                        {
+                          "key": "platform",
+                          "type": "text",
+                          "value": "INSTAGRAM"
+                        }
+                      ]
+                    },
+                    "description": "Inspect data.canReupload, errors, duplicates, warnings and counts. Copy data.previewToken into PREVIEW_TOKEN. The token lasts 15 minutes.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload/preview\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.execution.setNextRequest('Replacement History');",
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "pm.collectionVariables.unset('previewToken'); if(pm.response.code===200 && pm.response.json().data.canReupload) pm.collectionVariables.set('previewToken',pm.response.json().data.previewToken);",
+                          "if(pm.environment.has('previewToken')) pm.environment.set('previewToken',pm.collectionVariables.get('previewToken') || '');"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/preview",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "timezone",
+                              "type": "text",
+                              "value": "Europe/London"
+                            },
+                            {
+                              "key": "platform",
+                              "type": "text",
+                              "value": "INSTAGRAM"
+                            }
+                          ]
+                        },
+                        "description": "Inspect data.canReupload, errors, duplicates, warnings and counts. Copy data.previewToken into PREVIEW_TOKEN. The token lasts 15 minutes.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload/preview\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"existingRecords\": 25,\n    \"incomingRecords\": 12,\n    \"existingPublishedRecords\": 5,\n    \"pendingApprovalsAffected\": 1,\n    \"canReupload\": true,\n    \"previewToken\": \"{{previewToken}}\"\n  }\n}"
+                    },
+                    {
+                      "name": "Unauthorized replacement",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/preview",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{clientToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "timezone",
+                              "type": "text",
+                              "value": "Europe/London"
+                            },
+                            {
+                              "key": "platform",
+                              "type": "text",
+                              "value": "INSTAGRAM"
+                            }
+                          ]
+                        },
+                        "description": "Inspect data.canReupload, errors, duplicates, warnings and counts. Copy data.previewToken into PREVIEW_TOKEN. The token lasts 15 minutes.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload/preview\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"timezone=Europe/London\" --form \"platform=INSTAGRAM\"\n~~~"
+                      },
+                      "status": "Forbidden",
+                      "code": 403,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"CONTENT_CALENDAR_REUPLOAD_FORBIDDEN\",\n  \"message\": \"Unauthorized replacement\"\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Confirm Replacement",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{superAdminToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "previewToken",
+                          "type": "text",
+                          "value": "{{previewToken}}"
+                        },
+                        {
+                          "key": "confirmReplacement",
+                          "type": "text",
+                          "value": "true"
+                        }
+                      ]
+                    },
+                    "description": "**Destructive replacement.** Only run manually for the intended test project after checking counts, warnings and approval impact. Use the identical file and parsing options. Set the local Postman variable allowCalendarReplacement to the selected project UUID for one send. The script clears the local opt-in.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"previewToken=$PREVIEW_TOKEN\" --form \"confirmReplacement=true\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "prerequest",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "const project=pm.variables.get('projectId');",
+                          "const allowed=pm.environment.get('allowCalendarReplacement');",
+                          "pm.environment.unset('allowCalendarReplacement');",
+                          "if (!project || allowed!==project || !pm.variables.get('previewToken') || pm.info.iterationCount > 1) pm.execution.skipRequest();",
+                          "if(pm.response.code < 300 && pm.environment.has('reuploadId')) pm.environment.set('reuploadId',pm.response.json().data.id);"
+                        ]
+                      }
+                    },
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "if(pm.response.code===200) pm.collectionVariables.set('reuploadId',pm.response.json().data.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "previewToken",
+                              "type": "text",
+                              "value": "{{previewToken}}"
+                            },
+                            {
+                              "key": "confirmReplacement",
+                              "type": "text",
+                              "value": "true"
+                            }
+                          ]
+                        },
+                        "description": "**Destructive replacement.** Only run manually for the intended test project after checking counts, warnings and approval impact. Use the identical file and parsing options. Set the local Postman variable allowCalendarReplacement to the selected project UUID for one send. The script clears the local opt-in.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"previewToken=$PREVIEW_TOKEN\" --form \"confirmReplacement=true\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{reuploadId}}\",\n    \"operation\": \"REPLACE\",\n    \"previousRecords\": 25,\n    \"archivedRecords\": 25,\n    \"insertedRecords\": 12,\n    \"finalActiveRecords\": 12,\n    \"reuploadId\": \"{{reuploadId}}\"\n  }\n}"
+                    },
+                    {
+                      "name": "Missing confirmation",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "previewToken",
+                              "type": "text",
+                              "value": "{{previewToken}}"
+                            }
+                          ]
+                        },
+                        "description": "**Destructive replacement.** Only run manually for the intended test project after checking counts, warnings and approval impact. Use the identical file and parsing options. Set the local Postman variable allowCalendarReplacement to the selected project UUID for one send. The script clears the local opt-in.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"previewToken=$PREVIEW_TOKEN\" --form \"confirmReplacement=true\"\n~~~"
+                      },
+                      "status": "Bad Request",
+                      "code": 400,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"CONTENT_CALENDAR_CONFIRMATION_REQUIRED\",\n  \"message\": \"Missing confirmation\"\n}"
+                    },
+                    {
+                      "name": "Stale preview",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "previewToken",
+                              "type": "text",
+                              "value": "{{previewToken}}"
+                            },
+                            {
+                              "key": "confirmReplacement",
+                              "type": "text",
+                              "value": "true"
+                            }
+                          ]
+                        },
+                        "description": "**Destructive replacement.** Only run manually for the intended test project after checking counts, warnings and approval impact. Use the identical file and parsing options. Set the local Postman variable allowCalendarReplacement to the selected project UUID for one send. The script clears the local opt-in.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"previewToken=$PREVIEW_TOKEN\" --form \"confirmReplacement=true\"\n~~~"
+                      },
+                      "status": "Conflict",
+                      "code": 409,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"CONTENT_CALENDAR_PREVIEW_OUTDATED\",\n  \"message\": \"Stale preview\"\n}"
+                    },
+                    {
+                      "name": "Transaction failure",
+                      "originalRequest": {
+                        "method": "POST",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "body": {
+                          "mode": "formdata",
+                          "formdata": [
+                            {
+                              "key": "file",
+                              "type": "file",
+                              "src": []
+                            },
+                            {
+                              "key": "previewToken",
+                              "type": "text",
+                              "value": "{{previewToken}}"
+                            },
+                            {
+                              "key": "confirmReplacement",
+                              "type": "text",
+                              "value": "true"
+                            }
+                          ]
+                        },
+                        "description": "**Destructive replacement.** Only run manually for the intended test project after checking counts, warnings and approval impact. Use the identical file and parsing options. Set the local Postman variable allowCalendarReplacement to the selected project UUID for one send. The script clears the local opt-in.\n\n~~~bash\ncurl --request POST \"$CALENDAR_URL/excel/reupload\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./content-calendar.xlsm\" --form \"previewToken=$PREVIEW_TOKEN\" --form \"confirmReplacement=true\"\n~~~"
+                      },
+                      "status": "Internal Server Error",
+                      "code": 500,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": false,\n  \"code\": \"CONTENT_CALENDAR_REUPLOAD_FAILED\",\n  \"message\": \"Transaction failure\"\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Replacement History",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/history?page=1&limit=10&status=SUCCESS",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{superAdminToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/reupload/history?page=1&limit=10&status=SUCCESS\" --header \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
                   },
                   "event": [
                     {
@@ -7883,18 +9140,283 @@
                         "type": "text/javascript",
                         "exec": [
                           "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
-                          "pm.test(\"XLSX\", () => pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"spreadsheetml\"));"
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
                         ]
                       }
                     }
                   ],
                   "response": [
                     {
-                      "name": "Forbidden",
-                      "code": 403,
-                      "status": "Forbidden",
-                      "body": "{\n  \"success\": false,\n  \"message\": \"Project access denied.\",\n  \"code\": \"PROJECT_ACCESS_DENIED\"\n}",
-                      "_postman_previewlanguage": "json"
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/history?page=1&limit=10&status=SUCCESS",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/reupload/history?page=1&limit=10&status=SUCCESS\" --header \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{reuploadId}}\",\n      \"operation\": \"REPLACE\",\n      \"previousRecords\": 25,\n      \"archivedRecords\": 25,\n      \"insertedRecords\": 12,\n      \"finalActiveRecords\": 12\n    }\n  ]\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Replacement Details",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/history/{{reuploadId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{superAdminToken}}"
+                        }
+                      ]
+                    },
+                    "header": [],
+                    "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/reupload/history/$REUPLOAD_ID\" --header \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "GET",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/excel/reupload/history/{{reuploadId}}",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{superAdminToken}}"
+                            }
+                          ]
+                        },
+                        "header": [],
+                        "description": "\n\n~~~bash\ncurl --request GET \"$CALENDAR_URL/excel/reupload/history/$REUPLOAD_ID\" --header \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{reuploadId}}\",\n    \"operation\": \"REPLACE\",\n    \"previousRecords\": 25,\n    \"archivedRecords\": 25,\n    \"insertedRecords\": 12,\n    \"finalActiveRecords\": 12\n  }\n}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Bulk Operations",
+              "item": [
+                {
+                  "name": "Bulk Status Update",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/status",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ],\n  \"status\": \"IN_DESIGN\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/bulk/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"ids\\\":[\\\"$CONTENT_ID\\\"],\\\"status\\\":\\\"IN_DESIGN\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "PATCH",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/status",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ],\n  \"status\": \"IN_DESIGN\"\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request PATCH \"$CALENDAR_URL/bulk/status\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"ids\\\":[\\\"$CONTENT_ID\\\"],\\\"status\\\":\\\"IN_DESIGN\\\"}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Bulk Delete",
+                  "request": {
+                    "method": "DELETE",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/delete",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{accessToken}}"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "\n\n~~~bash\ncurl --request DELETE \"$CALENDAR_URL/bulk/delete\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"ids\\\":[\\\"$CONTENT_ID\\\"]}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Success\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Success",
+                      "originalRequest": {
+                        "method": "DELETE",
+                        "url": "{{baseUrl}}/projects/{{projectId}}/content-calendar/bulk/delete",
+                        "auth": {
+                          "type": "bearer",
+                          "bearer": [
+                            {
+                              "key": "token",
+                              "type": "string",
+                              "value": "{{accessToken}}"
+                            }
+                          ]
+                        },
+                        "header": [
+                          {
+                            "key": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "mode": "raw",
+                          "raw": "{\n  \"ids\": [\n    \"{{contentId}}\"\n  ]\n}",
+                          "options": {
+                            "raw": {
+                              "language": "json"
+                            }
+                          }
+                        },
+                        "description": "\n\n~~~bash\ncurl --request DELETE \"$CALENDAR_URL/bulk/delete\" --header \"Authorization: Bearer $TOKEN\" --header \"Content-Type: application/json\" --data \"{\\\"ids\\\":[\\\"$CONTENT_ID\\\"]}\"\n~~~"
+                      },
+                      "status": "OK",
+                      "code": 200,
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/json"
+                        }
+                      ],
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"deletedCount\": 1\n  }\n}"
                     }
                   ]
                 }
@@ -17334,7 +18856,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/approvals?status=PENDING",
-                "description": "Approvals - Approval Listing. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/approvals?status=PENDING\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                "description": "Approvals - Approval Listing. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/approvals?status=PENDING\" --header \"Authorization: Bearer $TOKEN\"\n~~~\nV8 excludes archived calendar entries. Operational approval does not grant formal approval. Filter by projectId for a single calendar.\n\nCalendar scope example\n\nGET {{baseUrl}}/approvals?companyId={{companyId}}&projectId={{projectId}}&module=CONTENT_CALENDAR"
               },
               "event": [
                 {
@@ -17754,7 +19276,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/approvals/summary",
-                "description": "Approvals - Summary. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/approvals/summary\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                "description": "Approvals - Summary. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/approvals/summary\" --header \"Authorization: Bearer $TOKEN\"\n~~~\nV8 excludes archived calendar entries. Operational approval does not grant formal approval. Filter by projectId for a single calendar.\n\nCalendar scope example\n\nGET {{baseUrl}}/approvals/summary?companyId={{companyId}}&projectId={{projectId}}&module=CONTENT_CALENDAR"
               },
               "event": [
                 {
@@ -17878,7 +19400,7 @@
               "request": {
                 "method": "GET",
                 "url": "{{baseUrl}}/dashboard/overview?companyId={{companyId}}",
-                "description": "Dashboard overview. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/dashboard/overview?companyId=$COMPANY_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                "description": "Dashboard overview. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/dashboard/overview?companyId=$COMPANY_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~\nV8 excludes archived calendar entries. Operational approval does not grant formal approval. Filter by projectId for a single calendar.\n\nCalendar scope example\n\nGET {{baseUrl}}/dashboard/overview?companyId={{companyId}}&projectId={{projectId}}"
               },
               "event": [
                 {
@@ -18201,8 +19723,8 @@
               "name": "Dashboard content calendar",
               "request": {
                 "method": "GET",
-                "url": "{{baseUrl}}/dashboard/content-calendar?companyId={{companyId}}",
-                "description": "Dashboard content calendar. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/dashboard/content-calendar?companyId=$COMPANY_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~"
+                "url": "{{baseUrl}}/dashboard/content-calendar?companyId={{companyId}}&projectId={{projectId}}",
+                "description": "Dashboard content calendar. Use an authorized bearer token.\n\n~~~bash\ncurl --request GET \"$BASE_URL/dashboard/content-calendar?companyId=$COMPANY_ID\" --header \"Authorization: Bearer $TOKEN\"\n~~~\nV8 excludes archived calendar entries. Operational approval does not grant formal approval. Filter by projectId for a single calendar.\n\nCalendar scope example\n\nGET {{baseUrl}}/dashboard/content-calendar?companyId={{companyId}}&projectId={{projectId}}"
               },
               "event": [
                 {
@@ -19109,6 +20631,26 @@
     },
     {
       "key": "emailLogId",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "contentId",
+      "value": ""
+    },
+    {
+      "key": "previewToken",
+      "value": ""
+    },
+    {
+      "key": "reuploadId",
       "value": ""
     }
   ]

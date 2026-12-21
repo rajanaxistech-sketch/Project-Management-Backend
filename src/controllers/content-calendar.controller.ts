@@ -1,3 +1,5 @@
+import { CalendarBatch } from '../entities/calendar-history.entity';
+import { replacement, requireAdmin } from '../services/content-calendar-reupload.service';
 import { RequestHandler } from 'express';
 import { source } from '../database/data-source';
 import { ok } from '../utils/api-response';
@@ -25,11 +27,17 @@ export const read =
     const a = req.access!;
     switch (kind) {
       case 'dropdowns':
-        return ok(res, 'Calendar options.', dropdowns);
+        return ok(res, 'Calendar options.', {
+          ...dropdowns,
+          canImportExcel: a.permissions.includes('project.content_calendar.create'),
+          canExportExcel: true,
+          canReuploadExcel: a.isSuperAdmin,
+          canViewReuploadHistory: a.isSuperAdmin,
+        });
       case 'summary':
         return ok(res, 'Content summary.', await repo.summary(projectId, q, now));
       case 'calendar':
-        return ok(res, 'Content calendar.', await calendar.calendar(projectId, q, now));
+        return ok(res, 'Content calendar.', await calendar.calendar(projectId, q, now, a));
       case 'details':
         return ok(
           res,
@@ -65,7 +73,7 @@ export const read =
               .filter(Boolean)
               .join(' to ');
         const filename = template
-          ? 'content-calendar-template.xlsx'
+          ? 'content-calendar-v8-template.xlsx'
           : String(name)
               .toLowerCase()
               .replace(/[^a-z0-9]+/g, '-') +
@@ -135,3 +143,49 @@ export const receive =
     );
     ok(res, 'Excel import completed successfully.', result);
   };
+
+export const admin: RequestHandler = (req, res, next) => {
+  requireAdmin(req.access!);
+  next();
+};
+export const replace =
+  (commit: boolean): RequestHandler =>
+  async (req, res) => {
+    if (!req.file) throw new ApiError(400, 'Select a workbook.', 'EXCEL_FILE_REQUIRED');
+    const { project, policy, body } = res.locals;
+    try {
+      const result = await replacement(req.access!, policy, project.id, req.file, body, commit);
+      ok(
+        res,
+        commit ? 'Content Calendar replaced successfully.' : 'Review replacement impact.',
+        result,
+      );
+    } catch (e) {
+      if (e instanceof ApiError || !commit) throw e;
+      throw new ApiError(500, 'Calendar replacement failed.', 'CONTENT_CALENDAR_REUPLOAD_FAILED');
+    }
+  };
+export const history: RequestHandler = async (req, res) => {
+  const { project, params, query } = res.locals;
+  const b = source
+    .createQueryBuilder(CalendarBatch, 'b')
+    .where({ projectId: project.id, operation: 'REPLACE' });
+  if (params.id) {
+    const batch = await b.andWhere({ id: params.id }).getOne();
+    if (!batch)
+      throw new ApiError(404, 'Replacement not found.', 'CONTENT_CALENDAR_REUPLOAD_NOT_FOUND');
+    return ok(res, 'Replacement details.', batch);
+  }
+  const { page, limit, fromDate, toDate, performedBy, status } = query;
+  if (performedBy) b.andWhere({ performedBy });
+  if (status) b.andWhere({ status });
+  if (fromDate) b.andWhere('b.createdAt>=:start', { start: new Date(fromDate) });
+  if (toDate) b.andWhere('b.createdAt<:end', { end: new Date(Date.parse(toDate) + 86400000) });
+  const [items, total] = await b
+    .orderBy('b.createdAt', 'DESC')
+    .addOrderBy('b.id', 'DESC')
+    .skip((page - 1) * limit)
+    .take(limit)
+    .getManyAndCount();
+  ok(res, 'Replacement history.', items, 200, paginate(page, limit, total));
+};

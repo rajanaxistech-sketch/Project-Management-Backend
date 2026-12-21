@@ -1,3 +1,4 @@
+import { CalendarEvent } from '../entities/calendar-history.entity';
 import { EntityManager, In } from 'typeorm';
 import { z } from 'zod';
 import { ContentCalendar as Content } from '../entities/content-calendar.entity';
@@ -12,7 +13,11 @@ export { project, write } from './project-access.service';
 function flags(c: Content, now: Date) {
   return {
     isOverdue:
-      !c.deletedAt && c.status !== 'PUBLISHED' && c.status !== 'CANCELLED' && c.scheduledAt < now,
+      c.isActive &&
+      !c.deletedAt &&
+      c.status !== 'PUBLISHED' &&
+      c.status !== 'CANCELLED' &&
+      c.scheduledAt < now,
     ...review(c.publishedAt, c.timezone, now),
   };
 }
@@ -23,7 +28,9 @@ export function dto(c: Content, a: Access, now = new Date()) {
     ...flags(c, now),
     canEdit,
     canDelete: a.permissions.includes(menu + 'delete'),
-    canReschedule: canEdit && c.status !== 'PUBLISHED',
+    driveLocation: c.link,
+    canReschedule: canEdit,
+    canChangeStatus: a.permissions.includes(menu + 'change_status'),
   };
 }
 export function prepare(
@@ -38,12 +45,44 @@ export function prepare(
     createdBy: user,
     source,
     headlineHash: headlineHash(input.headline),
-    publishedAt: input.status === 'PUBLISHED' ? (input.publishedAt ?? new Date()) : null,
+    publishedAt:
+      input.status === 'PUBLISHED'
+        ? (input.publishedAt ?? (source === 'EXCEL' ? null : new Date()))
+        : null,
   };
+}
+export async function audit(
+  m: EntityManager,
+  rows: Pick<Content, 'projectId' | 'id' | 'status' | 'publishedAt'>[],
+  performedBy: string,
+  action: string,
+  batchId?: string,
+  before: Content[] = [],
+) {
+  const previous = new Map(before.map((r) => [r.id, r]));
+  for (let i = 0; i < rows.length; i += 100)
+    await m.insert(
+      CalendarEvent,
+      rows
+        .slice(i, i + 100)
+        .map((r) => ({
+          projectId: r.projectId,
+          contentId: r.id,
+          performedBy,
+          action,
+          batchId,
+          status: r.status,
+          publishedAt: r.publishedAt,
+          previousStatus: previous.get(r.id)?.status,
+          previousPublication: previous.get(r.id)?.publishedAt,
+        })),
+    );
 }
 export async function create(m: EntityManager, a: Access, projectId: string, input: v.Input) {
   const result = await m.insert(Content, prepare(input, projectId, a.account.id, 'MANUAL'));
-  return dto((await records(m, projectId, [result.identifiers[0].id]))[0], a);
+  const rows = await records(m, projectId, [result.identifiers[0].id]);
+  await audit(m, rows, a.account.id, 'CREATE');
+  return dto(rows[0], a);
 }
 type Mutation =
   | { kind: 'edit'; value: z.infer<typeof v.edit> }
@@ -64,32 +103,25 @@ export async function mutate(
   const where = { projectId, id: In(ids) };
   if (action.kind === 'delete') {
     await m.update(Content, where, { deletedAt: now, deletedBy: user, updatedBy: user });
+    await audit(m, rows, user, 'DELETE');
     return { deletedCount: ids.length };
   }
   const [first] = rows;
   if (action.kind === 'status') {
-    if (rows.some((c) => c.status === 'PUBLISHED'))
-      throw new ApiError(409, 'Published status is locked.', 'PUBLISHED_CONTENT_STATUS_RESTRICTED');
     const { status, publishedAt } = action.value;
-    const ids = rows.map((c) => c.id);
-    if (ids.length)
+    const changing = rows.filter((r) => r.status !== status).map((r) => r.id);
+    if (changing.length)
       await m.update(
         Content,
-        { projectId, id: In(ids) },
+        { projectId, id: In(changing) },
         {
           status,
           publishedAt: status === 'PUBLISHED' ? (publishedAt ?? now) : null,
           updatedBy: user,
         },
       );
-    if (multiple) return { updatedCount: ids.length };
+    if (!changing.length) return multiple ? { updatedCount: ids.length } : dto(first, a);
   } else if (action.kind === 'move') {
-    if (first.status === 'PUBLISHED')
-      throw new ApiError(
-        409,
-        'Published content cannot be rescheduled.',
-        'PUBLISHED_CONTENT_RESCHEDULE_RESTRICTED',
-      );
     const { publishDate, publishTime, timezone = first.timezone } = action.value;
     let scheduledAt: Date;
     try {
@@ -112,15 +144,23 @@ export async function mutate(
       updatedBy: user,
     });
   }
-  return dto((await records(m, projectId, ids))[0], a);
+  const after = await records(m, projectId, ids);
+  const changed =
+    action.kind === 'status'
+      ? after.filter((row) => rows.some((old) => old.id === row.id && old.status !== row.status))
+      : after;
+  await audit(m, changed, user, action.kind.toUpperCase(), undefined, rows);
+  return multiple ? { updatedCount: ids.length } : dto(after[0], a);
 }
-export async function calendar(projectId: string, q: v.Query, now: Date) {
+export async function calendar(projectId: string, q: v.Query, now: Date, a: Access) {
   if (!q.fromDate || !q.toDate || Date.parse(q.toDate) - Date.parse(q.fromDate) >= 93 * 86400000)
     throw new ApiError(400, 'Select a range of 1 to 93 days.', 'INVALID_DATE_RANGE');
   const rows = await ordered(projectId, q, now, true)
     .select(
       [
         'id',
+        'link',
+        'isActive',
         'publishDate',
         'publishTime',
         'scheduledAt',
@@ -142,15 +182,6 @@ export async function calendar(projectId: string, q: v.Query, now: Date) {
   return Array.from(groups, ([date, items]) => ({
     date,
     total: items.length,
-    contents: items.map((c) => ({
-      id: c.id,
-      publishTime: c.publishTime,
-      timezone: c.timezone,
-      format: c.format,
-      focus: c.focus,
-      headline: c.headline,
-      status: c.status,
-      ...flags(c, now),
-    })),
+    contents: items.map((c) => dto(c, a, now)),
   }));
 }

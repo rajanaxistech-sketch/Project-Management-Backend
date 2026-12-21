@@ -124,6 +124,14 @@ test('Postman covers the approved endpoints and both profiles', () => {
       'POST /projects/:id/content-calendar/excel/import',
       'POST /projects/:id/content-calendar/excel/import',
       'GET /projects/:id/content-calendar/excel/export',
+      // V8 has distinct Drive Location and published editing examples and two file previews.
+      'PATCH /projects/:id/content-calendar/{{contentId}}',
+      'PATCH /projects/:id/content-calendar/{{contentId}}',
+      'POST /projects/:id/content-calendar/excel/preview',
+      'POST /projects/:id/content-calendar/excel/reupload/preview',
+      'POST /projects/:id/content-calendar/excel/reupload',
+      'GET /projects/:id/content-calendar/excel/reupload/history',
+      'GET /projects/:id/content-calendar/excel/reupload/history/{{reuploadId}}',
     ],
   );
   for (const item of requests.filter((i) =>
@@ -174,7 +182,11 @@ test('Postman covers the approved endpoints and both profiles', () => {
   for (const i of requests) {
     assert.ok(i.request.description && i.response.length);
     for (const r of i.response) {
-      if (r.body === '') assert.match(r.header[0].value, /^application\/(pdf|zip)$/);
+      if (r.body === '')
+        assert.match(
+          r.header[0].value,
+          /^application\/(pdf|zip|vnd\.openxmlformats-officedocument\.spreadsheetml\.sheet)$/,
+        );
       else JSON.parse(r.body);
     }
     new (require('node:vm').Script)(i.event[0].script.exec.join('\n'));

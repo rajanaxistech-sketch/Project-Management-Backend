@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { CalendarBatch, CalendarEvent } from '../entities/calendar-history.entity';
 import * as work from '../entities/work.entity';
 import * as grants from '../entities/access-grant.entity';
 import { Company } from '../entities/company.entity';
@@ -48,6 +49,8 @@ export const source = new DataSource({
     ...Object.values(documents),
     ...Object.values(tracker).filter((e) => typeof e === 'function'),
     ContentCalendar,
+    CalendarBatch,
+    CalendarEvent,
     ...Object.values(passwordEntities),
     MenuModule,
     Permission,

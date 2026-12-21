@@ -52,7 +52,10 @@ module.exports = async function calendarApi({
       permissionKeys: ['project.content_calendar.view', 'project.content_calendar.create'],
     });
     await api('PUT', path + '/projects', 200, admin, { projectIds: [p] });
-    await get('/dropdowns', 200, token);
+    assert.equal((await get('/dropdowns', 200, token)).canReuploadExcel, false);
+    for (const suffix of ['/excel/reupload', '/excel/reupload/preview'])
+      await api('POST', url + suffix, 403, token);
+    await get('/excel/reupload/history', 403, token);
     await api('DELETE', url + '/' + crypto.randomUUID(), 403, token);
     await api('PUT', path + '/projects', 200, admin, { projectIds: [ids[0]] });
     for (const s of ['', '/calendar', '/summary', '/excel/template', '/excel/export'])
@@ -130,12 +133,26 @@ module.exports = async function calendarApi({
     publishedAt: '2020-12-29T20:00:00Z',
   });
   assert.equal(published.reviewDate, '2021-01-05');
-  assert.ok(published.isReviewDue && !published.isOverdue && !published.canReschedule);
-  await patch(item + '/status', { status: 'PLANNED' }, 409);
-  await patch(item + '/reschedule', { publishDate: input.publishDate, publishTime: '11:00' }, 409);
+  assert.ok(
+    published.isReviewDue &&
+      !published.isOverdue &&
+      published.canReschedule &&
+      published.canChangeStatus,
+  );
+  assert.equal(
+    (await patch(item, { driveLocation: metadata.link })).publishedAt,
+    published.publishedAt,
+  );
+  assert.equal(
+    (await patch(item + '/reschedule', { publishDate: input.publishDate, publishTime: '11:00' }))
+      .publishedAt,
+    published.publishedAt,
+  );
   const mixed = { ids: [two.id, other.id], status: 'READY' };
   await patch('/bulk/status', mixed, 404);
-  await patch('/bulk/status', { ids: [one.id, two.id], status: 'READY' }, 409);
+  await patch('/bulk/status', { ids: [one.id, two.id], status: 'PLANNED' });
+  assert.equal((await get(item)).publishedAt, null);
+  await patch(item + '/status', { status: 'PUBLISHED', publishedAt: published.publishedAt });
   assert.equal((await get('/' + two.id)).status, 'PLANNED');
   const summary = await get('/summary');
   assert.equal(summary.totalContent, 3);
@@ -195,12 +212,12 @@ module.exports = async function calendarApi({
   };
   const book = await download('template'),
     sheet = book.worksheets[0];
-  assert.equal(sheet.name, 'Content Calendar');
+  assert.equal(sheet.name, 'Calendar');
   assert.equal(sheet.getCell('B6').value, 'Publish date');
-  assert.equal(sheet.getCell('L6').value, 'Link');
+  assert.equal(sheet.getCell('L6').value, 'Drive location');
   assert.equal(sheet.getRow(6).actualCellCount, 11);
   assert.match(sheet.getCell('D7').dataValidation.formulae[0], /Reel/);
-  assert.match(sheet.getCell('I7').dataValidation.formulae[0], /Check Brief/);
+  assert.match(sheet.getCell('I7').dataValidation.formulae[0], /Check brief/);
   const row = [
     null,
     'Tue 15 Dec 26',

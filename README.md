@@ -426,13 +426,13 @@ Lists accept page, limit (1–100), sortOrder, search and isActive. Categories s
 
 In [Postman](postman/collection.json), sign in on a disposable profile, set projectId and userId for the same project and supply private dummyCredentialPassword and newDummyCredentialPassword values. Create Category and Create Credential capture passwordCategoryId and passwordId. Test reveal before deactivation or deletion. Never save live responses or export filled environments. The reveal script stores no secrets.
 
-## 11. Content Calendar
+## 11. Content Calendar V8
 
 Use Project Management ? Content Calendar to plan posts, track publication and check seven-day reviews. The API does not publish to Instagram, contact linked sites, collect metrics or run scheduled jobs.
 
 ### Setup and access
 
-Run `npm install` with Node 22.13 or newer. Select the existing environment in `.env` and configure its database, JWT and application settings as described in sections 1?3. There are no calendar secrets or additional environment variables. Run `npm run database` on the intended database after backup. Local SQL Server uses the guarded loopback synchronizer or migrations according to `LOCAL_DB_SYNCHRONIZE`. PostgreSQL uses migrations. The new migration is `1797724800000-ContentCalendar` on each driver. Run `npm run seeders` explicitly to reconcile menus and Super Admin mappings. Schema setup never seeds data. No sample posts are inserted. Use `npm run dev` locally or `npm run build` followed by `npm start`.
+Run `npm install` with Node 22.13 or newer. Select the existing environment in `.env` and configure its database, JWT and application settings as described in sections 1?3. There are no calendar secrets or additional environment variables. Run `npm run database` on the intended database after backup. Local SQL Server uses the guarded loopback synchronizer or migrations according to `LOCAL_DB_SYNCHRONIZE`. PostgreSQL uses migrations. V8 follows the original 1797724800000 Content Calendar migration. Run `npm run seeders` explicitly to reconcile menus and Super Admin mappings. Schema setup never seeds data. No sample posts are inserted. Use `npm run dev` locally or `npm run build` followed by `npm start`.
 
 Send a bearer token to `/api/v1/projects/:projectId/content-calendar`. The same endpoints are mounted at `/api/projects/:projectId/content-calendar`. Use UUIDs for both project and content IDs. Every request requires the existing `project.content_calendar.view` grant and an active project in the caller's scope. Super Admin has all active projects. Other accounts need assignment. The table shows extra grants under the same menu. Writes recheck access inside the existing access transaction and lock the project. No new role mappings or permission model are needed.
 
@@ -475,13 +475,21 @@ The server derives `projectId` from the route and audit actors from the session.
 
 Use an IANA zone, default `Europe/London`. Local schedules handle GMT and British Summer Time independently of the server timezone. A missing spring clock time fails validation. A repeated autumn time uses the earlier instant. Rescheduling without timezone retains the existing zone. Historical records are permitted.
 
-Working statuses are `CHECK_BRIEF`, `PLANNED` (default), `IN_PROGRESS` and `READY`. Use a status body such as `{"status":"PUBLISHED","publishedAt":"2026-01-09T10:30:00Z"}`. Publication defaults to now and forbids future actual timestamps. It preserves the schedule and locks both the status and actual timestamp. Descriptive edits remain available. `CANCELLED` retains the row. A past schedule is overdue only while working. Publication never happens automatically. The review date is seven calendar days after the actual local publication date. Review becomes due at the start of that date. The API computes `reviewDate`, `isReviewDue` and `isOverdue` at read time.
+### Publication and frontend contract
+
+The six primary statuses in order are `PLANNED`, `CHECK_BRIEF`, `IN_DESIGN`, `APPROVED`, `SCHEDULED` and `PUBLISHED`. The API and import still accept `IN_PROGRESS`, `READY` and `CANCELLED` for compatibility. Scheduled now keeps its own status. No legacy value implies a formal decision.
+
+V8 removes the published status and reschedule locks. Use the dedicated status and reschedule endpoints with the same grants as other records. Individual and bulk status updates allow returning to any working status. Manual publication uses the supplied ISO instant or the current time. Future actual times are invalid. Editing, rescheduling or repeating Published preserves the actual time. Leaving Published clears it and records the prior instant in history. Publishing again starts a new review cycle. Review is due at local midnight seven calendar days after known publication. An unknown publication has no review date. Only active, undeleted posts with past schedules outside Published and Cancelled are overdue.
+
+Send `driveLocation` or the legacy `link`. The same trimmed HTTP(S) value is stored in the existing link column and returned under both names. Null clears it. Mismatches and credentials fail validation. The server does not fetch assets.
+
+Read `canEdit`, `canReschedule`, `canChangeStatus` and `canDelete` per record. Show Import Excel and Export Excel according to `canImportExcel` and `canExportExcel` from dropdowns. Download Template requires view. Show Re-upload Excel and its history only with `canReuploadExcel` and `canViewReuploadHistory`. Only Super Admin qualifies. Always use the returned dropdown labels. Refresh list, calendar, summary, approvals and dashboard after writes. The dashboard counts Scheduled by status and exposes future working schedules in `upcomingCount`. V7 approval requests remain explicit and version checked. Material edits cause stale decision conflicts. Operational Approved never creates a formal approval.
 
 Filter by `format`, `source`, `status`, `platform`, `isOverdue`, `fromDate`, `toDate` or `search` (focus, headline, business goal, caption and hashtags). Page numbers start at 1. The default limit is 10 and maximum is 100. Sort by publishDate, publishTime, scheduledAt, createdAt, updatedAt, status, format, focus or headline using ASC or DESC. Default order is date, time, UUID. Bulk bodies take `ids` with 1?100 UUIDs and, for status changes, the same publication fields as the individual endpoint. IDs are deduplicated. Missing, deleted or foreign records fail the entire request.
 
 ### Excel and Postman
 
-Import `postman/collection.json` and the matching local or stage environment. Log in, set `projectId`, `fromDate` and `toDate`, then open Project Management ? Content Calendar. Create Content captures `contentId`. For Excel Management use Send and Download for the template. Fill the **Content Calendar** sheet starting at row 7. Keep all eleven headers, even if optional fields are blank.
+Use [the existing collection](postman/collection.json) under Project Management → Content Calendar V8 or the [cURL examples](docs/content-calendar-curl.md). Set the base URL including /api, bearer tokens and UUIDs. Choose the file locally. The macro-free `content-calendar-v8-template.xlsx` contains a Calendar sheet with headings on row 6 and entries from row 7.
 
 | Column | Header | Field | Input |
 |---|---|---|---|
@@ -495,19 +503,37 @@ Import `postman/collection.json` and the matching local or stage environment. Lo
 | I | Status | status | Blank defaults to PLANNED |
 | J | Caption | caption | Optional, 10000 characters including line breaks |
 | K | Hashtags | hashtags | Optional, 5000 characters |
-| L | Link | link | Optional HTTP or HTTPS target, 2048 characters |
+| L | Drive location | driveLocation | Optional HTTP or HTTPS target, 2048 characters |
 
-1. Select **Preview Excel** ? Body ? form-data ? file ? Select Files. Choose one local XLSX. Supply timezone and platform as text. The parser prefers the visible Content Calendar sheet, otherwise the first visible sheet with matching headers in rows 1?20. The original B6 layout and reordered first-row headers work. Case, line breaks and repeated header spaces are normalized. Duplicate and missing headers fail. Titles and blank rows are ignored.
-2. Use Excel dates (1900 or 1904 system), numeric serials, `Tue 15 Dec 26`, `15 Dec 2026`, `15/12/2026` or ISO dates. Weekdays must match. Two-digit years mean 2000?2099. Time cells, day fractions, `07:45` and `6:30 PM` are supported at minute precision. Format and status labels accept spaces or underscores and mixed case. Hyperlinks use their target URLs.
-3. Check the actual row numbers, errors, warnings and counts. Each row is VALID, INVALID or DUPLICATE. Preview makes no writes. For a PUBLISHED row the eleven columns lack the actual instant. Only set `confirmScheduledPublication=true` if the scheduled instant is correct and in the past. If the actual time is available, append an optional **Published at** column with ISO 8601 text including Z or an offset. When this column exists all published rows must supply it. Alternatively enter the actual publication manually. Preview warns about this assumption.
-4. Select the same file again for import. The API reparses it, rechecks access and compares against both the file and database. Default `ALL_OR_NOTHING` rejects the entire file on any error or duplicate. Explicit `VALID_ONLY` skips those rows and reports counts. Neither overwrites records. Zero eligible rows fail with 422. A database failure rolls back all batches.
-5. Export applies listing filters without pagination. Narrow filters if more than 1000 records match. Text is written literally, including formula-like captions. Export preserves local date and wall time. The original columns omit IDs, audit data, source, actual publication, timezone, platform and derived flags. Reimport with the corresponding timezone. Separate mixed-zone rows before reimport. Reimport into the same project reports duplicates.
+1. Preview XLSX or XLSM with multipart `file`, optional `timezone` and `platform`. Calendar takes priority by normalized name. If absent, exactly one visible compatible sheet must exist. Copy, Carousels, Reels and Results are excluded. The parser finds all eleven unique headers in the first 20 rows in any order. Link and Drive Link are accepted. Hyperlinks use their target in the asset column.
+2. Excel dates support both epochs, UK day/month/year, ISO and named dates such as Thur 17th Dec 26. Weekdays must match. Two-digit years mean 2000–2099. Time cells, fractions, 07:45, 12:30:00 and 6:30 PM are supported at minute precision. Published rows without actual times warn and store null. Set `confirmScheduledPublication=true` only if the past scheduled instant is accurate, or supply an optional Published at column with ISO timestamps including an offset.
+3. Ordinary import appends. Default `ALL_OR_NOTHING` rejects any invalid row or duplicate. `VALID_ONLY` skips invalid and duplicate rows. Both check the database and workbook. Neither deletes existing data.
+4. Export honors listing filters without pagination. It produces only Calendar with literal text and the same eleven columns. The export omits audit fields, actual publication instants, derived flags, platform and timezone. Reimport using the original timezone and separate mixed-zone rows. An export is unsuitable as a full backup.
 
-Uploads are memory-only. Limits are 5 MiB compressed, 24 MiB expanded, 256 archive entries, 10 sheets, 64 columns, 1020 physical rows per sheet, 40000 cells across sheets and 1000 data rows. Use a plain workbook without passwords, macros, embedded binaries or formula cells. Unsupported uploads return 415, oversized uploads 413, malformed workbooks 400 and rejected data imports 422. No external resources are fetched.
+The calendar accepts only XLSX and XLSM in memory. VBA and embedded binaries are excluded from the ExcelJS input. No macros, formulas, scripts or remote requests run. Business formulas are invalid. Limits include 5 MiB compressed, 24 MiB expanded, 256 entries, 10 sheets, 64 columns, 1020 physical rows per sheet, 40000 cells and 1000 content rows. Archive parsing checks a 15-second deadline between processing steps.
 
-### Verification
+### Super Admin replacement
 
-Run `npm run typecheck`, `npm run lint`, `npm run build` and `npm test`. The calendar unit and Excel suites generate workbooks in memory. The live lifecycle test uses the dedicated fresh SQL Server profile from section 7 with `PMS_TEST_DIR` set. It exercises all routes, live grants, project dependencies, concurrency and rollback using a temporary check constraint. The integration suite skips when the test profile is absent. Never point it at a shared database.
+| Method | Relative path | Purpose |
+|---|---|---|
+| POST | /excel/reupload/preview | Validate the whole file and inspect impact |
+| POST | /excel/reupload | Confirm complete project replacement |
+| GET | /excel/reupload/history | Filter by page, limit, fromDate, toDate, performedBy and status |
+| GET | /excel/reupload/history/:id | Read batch counts, actor, filename, checksum and timestamp |
+
+Preview checks incoming duplicates only. Display `existingRecords`, `existingPublishedRecords`, `pendingApprovalsAffected`, `incomingRecords`, status and format summaries, row errors, duplicates, warnings, `replacementWarning` and the first 50 preview rows. Invalid or duplicate rows disable confirmation. Empty or malformed uploads fail before replacement. Obtain explicit consent only when `canReupload` is true. Postman captures the token. Its confirmation request requires a one-use environment variable `allowCalendarReplacement` equal to the intended test project UUID.
+
+Resend the identical file and options with `previewToken` and `confirmReplacement=true`. The 15-minute HMAC binds the administrator, company, project, operation, file checksum, options and calendar revision. Never send VALID_ONLY. The service reparses before entering the existing write transaction, rechecks access, locks the project and compares the revision including approval state and calendar event count. HTTP 409 requires a fresh preview. The batch UUID consumes the token on commit.
+
+**This archives every active post in the selected project**, including published and manual records outside the uploaded date range. Pending approvals are withdrawn with a reason, decisions are retained and new posts receive new IDs. No approval emails are sent. The transaction checks archive, insertion and final counts. A failure rolls back content, approvals and success history together. The server attempts to record FAILED separately after rollback. No workbook is retained. Dashboard and approval queries read current data without a calendar cache.
+
+### Migration and verification
+
+Back up PostgreSQL with pg_dump or SQL Server with a full database backup and verify a restore in isolation. Pause writes and confirm the selected environment. Run `npm run database -- --preflight`, then `npm run database` and `npm run seeders`. Both drivers use migration 1798243200000. Guarded local SQL Server synchronization also supports the new entities. Keep migration-managed databases in migration mode. Preflight checks for partial history tables and duplicate active identities. Compare IDs, counts, links and publication timestamps after migration. Existing string statuses and the filtered unique index need no alteration or backfill. The new tables are `content_calendar_import_batches` and `content_calendar_events`. Events link archived and imported IDs to batches and record publication history without copying captions. No extra permission or status seed is needed.
+
+If rollout fails, stop writers, preserve the failed state for diagnosis and restore the verified backup and matching application version. Reconcile later writes before reopening. The down migration refuses to remove populated history. There is no automatic restore API.
+
+Run `npm install`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm test` and start with `npm start`. Use `node scripts/test-v7-postgres.js`, `node scripts/test-v7-sql.js v7`, `node scripts/test-v7-sql.js api` and `node scripts/test-v7-sql.js sync` for disposable native databases. Set CALENDAR_XLSM to an absolute read-only reference workbook path to run the acceptance scenario against that file. Otherwise it uses a synthetic fixture.
 
 ## 12. Action Tracker V5
 

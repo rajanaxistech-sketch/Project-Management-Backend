@@ -3,12 +3,16 @@ import { crc32 } from 'node:zlib';
 import { SaxesParser } from 'saxes';
 import JSZip from 'jszip';
 import { Workbook } from 'exceljs';
-import * as XLSX from 'xlsx';
+
 import { ApiError } from './api-error';
 
 const maxBytes = 24 * 1024 * 1024;
 function invalid(): never {
-  throw new ApiError(400, 'Invalid, encrypted or unsupported XLSX workbook.', 'INVALID_EXCEL_FILE');
+  throw new ApiError(
+    400,
+    'Invalid, encrypted or unsupported Excel workbook.',
+    'INVALID_EXCEL_FILE',
+  );
 }
 function oversized(): never {
   throw new ApiError(
@@ -27,8 +31,9 @@ function address(value: string) {
 }
 // Repack only bounded, CRC-checked parts so the second ZIP reader cannot interpret
 // alternate paths, directory records or unvalidated embedded objects.
-export async function readWorkbook(input: Buffer) {
+export async function readWorkbook(input: Buffer, macro = false) {
   try {
+    const deadline = Date.now() + 15000;
     const zip = await fromBufferPromise(input, { lazyEntries: true, strictFileNames: true });
     const safe = new JSZip(),
       seen = new Set<string>();
@@ -38,8 +43,13 @@ export async function readWorkbook(input: Buffer) {
       sheets = 0;
     if (zip.entryCount > 256) oversized();
     for await (const entry of zip.eachEntry()) {
+      if (Date.now() > deadline) oversized();
       const name = entry.fileName;
-      if (entry.isEncrypted() || seen.has(name) || /vba|macrosheet|activex|\.bin$/i.test(name))
+      if (
+        entry.isEncrypted() ||
+        seen.has(name) ||
+        (!macro && /vba|macrosheet|activex|\.bin$/i.test(name))
+      )
         invalid();
       seen.add(name);
       if (size + entry.uncompressedSize > maxBytes) oversized();
@@ -58,14 +68,16 @@ export async function readWorkbook(input: Buffer) {
       )
         continue;
       let xml = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-      if (/macroEnabled|vbaProject/i.test(xml) && name === '[Content_Types].xml') invalid();
+      if (!macro && /macroEnabled|vbaProject/i.test(xml) && name === '[Content_Types].xml')
+        invalid();
       if (name === 'xl/workbook.xml')
         xml = xml.replace(/<definedNames\b[^>]*>[\s\S]*?<\/definedNames>/g, '');
       const parser = new SaxesParser();
       let depth = 0;
       parser.on('doctype', invalid);
       parser.on('opentag', ({ name: tag, attributes: a }) => {
-        if (++nodes > 250000 || ++depth > 64) oversized();
+        if (++nodes > 250000 || (nodes % 1024 === 0 && Date.now() > deadline) || ++depth > 64)
+          oversized();
         if (tag === 'definedName' || (tag === 'workbookProtection' && a.workbookPassword))
           invalid();
         if (
@@ -106,6 +118,7 @@ export async function readWorkbook(input: Buffer) {
         'autoFilter',
       ],
     });
+    if (Date.now() > deadline) oversized();
     if (!workbook.worksheets.length) invalid();
     return workbook;
   } catch (e) {
@@ -114,82 +127,8 @@ export async function readWorkbook(input: Buffer) {
   }
 }
 
-async function hasMacroOrEncryption(input: Buffer) {
-  try {
-    const zip = await fromBufferPromise(input, { lazyEntries: true });
-    for await (const entry of zip.eachEntry()) {
-      if (entry.isEncrypted() || /vba|macrosheet|activex|\.bin$/i.test(entry.fileName)) {
-        return true;
-      }
-    }
-    return false;
-  } catch {
-    return false;
-  }
-}
-
-export async function readAnyWorkbook(input: Buffer, filename = '') {
-  const extMatch = /\.([a-z0-9]+)$/i.exec(filename.trim());
-  const ext = extMatch ? extMatch[1].toLowerCase() : '';
-  if (!ext || ext === 'xlsx') {
-    try {
-      return await readWorkbook(input);
-    } catch (e) {
-      if (
-        !(e instanceof ApiError) ||
-        e.code !== 'INVALID_EXCEL_FILE' ||
-        !input.subarray(0,4).equals(Buffer.from([80,75,3,4])) ||
-        (await hasMacroOrEncryption(input))
-      ) {
-        throw e;
-      }
-      // Fall back to bounded SheetJS reader for valid .xlsx files with benign Excel metadata
-    }
-  }
-
-  try {
-    const parsed = XLSX.read(input, {
-      type: 'buffer',
-      cellFormula: true,
-      cellDates: false,
-      WTF: false,
-    });
-
-    if (!parsed.SheetNames.length || parsed.SheetNames.length > 10) invalid();
-
-    const workbook = new Workbook();
-    let totalCells = 0;
-
-    for (const sheetName of parsed.SheetNames) {
-      const src = parsed.Sheets[sheetName];
-      if (!src) continue;
-      const ws = workbook.addWorksheet(sheetName);
-      if (src['!hidden']) ws.state = 'hidden';
-
-      const ref = src['!ref'];
-      if (!ref) continue;
-      const range = XLSX.utils.decode_range(ref);
-      if (range.e.r + 1 > 1020) rowLimit();
-      if (range.e.c + 1 > 64) oversized();
-
-      for (const key of Object.keys(src)) {
-        if (key.startsWith('!')) continue;
-        if (++totalCells > 40000) oversized();
-        const cell = src[key] as XLSX.CellObject;
-        const pos = XLSX.utils.decode_cell(key);
-        const target = ws.getCell(pos.r + 1, pos.c + 1);
-        if (cell.f) {
-          target.value = { formula: cell.f, result: cell.v as number | string | boolean | Date };
-        } else if (cell.v !== undefined) {
-          target.value = cell.v as number | string | boolean | Date;
-        }
-      }
-    }
-
-    if (!workbook.worksheets.length) invalid();
-    return workbook;
-  } catch (e) {
-    if (e instanceof ApiError) throw e;
-    return invalid();
-  }
+export function readAnyWorkbook(input: Buffer, filename = '') {
+  if (filename && !/\.xls[xm]$/i.test(filename))
+    throw new ApiError(415, 'Use XLSX or XLSM.', 'UNSUPPORTED_EXCEL_FORMAT');
+  return readWorkbook(input, /\.xlsm$/i.test(filename));
 }

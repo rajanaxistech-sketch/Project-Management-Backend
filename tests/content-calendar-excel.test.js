@@ -68,22 +68,23 @@ test('1904 numeric date workbook and first visible matching sheet', async () => 
   ).rows;
   assert.equal(rows[0].candidate.publishDate, '1904-01-02');
 });
-test('Published Excel rows require explicit confirmation, including preview warnings', async () => {
+test('Published Excel rows retain unknown actual time unless confirmed', async () => {
   const data = await sample((s) => {
     s.getCell('H2').value = 'Published';
     s.getCell('A2').value = '2020-03-01';
   });
   const preview = await parse(data);
   assert.equal(preview.warnings.length, 1);
-  assert.equal(preview.rows[0].candidate, undefined);
+  assert.equal(preview.rows[0].candidate.publishedAt, null);
   const confirmed = await parse(data, { confirmScheduledPublication: 'true' });
   assert.equal(confirmed.rows[0].candidate.publishedAt.toISOString(), '2020-03-01T12:00:00.000Z');
 });
-test('optional Published at accepts an explicit historical instant and requires it when present', async () => {
+test('optional Published at accepts an explicit historical instant or confirmed scheduled time', async () => {
   for (const stamp of ['2020-01-02T09:30:00Z', undefined]) {
     const result = await parse(
       await sample((s) => {
         s.getCell('H2').value = 'Published';
+        s.getCell('A2').value = '2020-01-02';
         s.getCell('L1').value = 'Published at';
         s.getCell('L2').value = stamp;
       }),
@@ -91,7 +92,8 @@ test('optional Published at accepts an explicit historical instant and requires 
     );
     if (stamp)
       assert.equal(result.rows[0].candidate.publishedAt.toISOString(), '2020-01-02T09:30:00.000Z');
-    else assert.equal(result.errors[0].field, 'publishedAt');
+    else
+      assert.equal(result.rows[0].candidate.publishedAt.toISOString(), '2020-01-02T12:00:00.000Z');
   }
 });
 test('formula and unsafe hyperlink cells have row errors', async () => {
@@ -135,4 +137,103 @@ test('empty template, corrupted and encrypted containers', async () => {
   await assert.rejects(parse(await workbook('Calendar')), { code: 'EXCEL_NO_VALID_RECORDS' });
   for (const b of [Buffer.from('bad'), Buffer.from('d0cf11e0a1b11ae1', 'hex'), Buffer.alloc(0)])
     await assert.rejects(parse(b), { code: 'INVALID_EXCEL_FILE' });
+});
+
+for (const [status, expected] of [
+  ['Planned', 'PLANNED'],
+  ['CHECK_BRIEF', 'CHECK_BRIEF'],
+  ['In design', 'IN_DESIGN'],
+  ['Approved', 'APPROVED'],
+  ['scheduled', 'SCHEDULED'],
+  ['Published', 'PUBLISHED'],
+]) {
+  test('Excel status ' + status, async () => {
+    const data = await parse(
+      await sample((s) => {
+        s.getCell('H2').value = status;
+      }),
+    );
+    assert.equal(data.rows[0].candidate.status, expected);
+  });
+}
+for (const alias of ['Link', 'Drive Link', ' Drive   location '])
+  test('asset header ' + alias, async () => {
+    const data = await parse(
+      await sample((s) => {
+        s.getCell('K1').value = alias;
+        s.getCell('K2').value = ' https://docs.google.com/example?one=1&two=2 ';
+      }),
+    );
+    assert.equal(data.rows[0].candidate.link, 'https://docs.google.com/example?one=1&two=2');
+  });
+test('Reject ambiguous sheet fallback and duplicate aliases', async () => {
+  await assert.rejects(
+    parse(
+      await sample((s, b) => {
+        b.addWorksheet('Campaign').addRow(Object.values(headers));
+      }),
+    ),
+    { code: 'AMBIGUOUS_CALENDAR_WORKSHEET' },
+  );
+  await assert.rejects(
+    parse(
+      await sample((s) => {
+        s.getCell('L1').value = 'Drive link';
+      }),
+    ),
+    { code: 'EXCEL_DUPLICATE_HEADERS' },
+  );
+});
+test('XLSM discards VBA bytes and ignores supporting worksheets', async () => {
+  const zip = await JSZip.loadAsync(
+    await sample((s, b) => {
+      s.name = 'CALENDAR';
+      const other = b.addWorksheet('Results');
+      other.addRow(Object.values(headers));
+      other.getCell('A2').value = { formula: '1+1', result: 2 };
+    }),
+  );
+  zip.file('xl/vbaProject.bin', Buffer.from('non-executable fixture'));
+  const data = await parseExcel(
+    await zip.generateAsync({ type: 'nodebuffer' }),
+    options,
+    'project',
+    'actor',
+    'example.xlsm',
+  );
+  assert.equal(data.rows.length, 1);
+  assert.deepEqual(data.errors, []);
+});
+test('V8 macro-free template and literal export round trip', async () => {
+  const bytes = await workbook('Example', [
+    {
+      format: 'REEL',
+      status: 'SCHEDULED',
+      publishDate: '2027-01-15',
+      publishTime: '18:30',
+      focus: 'Offer',
+      headline: '=1+1',
+      caption: 'Line 1\nLine 2',
+      hashtags: '#one',
+      link: 'https://example.com/',
+    },
+  ]);
+  const b = new Workbook();
+  await b.xlsx.load(bytes);
+  const s = b.getWorksheet('Calendar');
+  assert.equal(
+    s.getCell('I7').dataValidation.formulae[0],
+    '"Planned,Check brief,In design,Approved,Scheduled,Published"',
+  );
+  assert.equal(s.getCell('D7').dataValidation.formulae[0], '"Static,Reel,Carousel"');
+  assert.equal(s.getRow(6).actualCellCount, 11);
+  assert.equal(s.getCell('L6').value, 'Drive location');
+  const result = await parse(bytes);
+  assert.deepEqual(result.errors, []);
+  const row = result.rows[0].candidate;
+  assert.equal(row.headline, '=1+1');
+  assert.equal(row.caption, 'Line 1\nLine 2');
+  assert.equal(row.hashtags, '#one');
+  assert.equal(row.link, 'https://example.com/');
+  assert.equal(row.publishTime, '18:30');
 });

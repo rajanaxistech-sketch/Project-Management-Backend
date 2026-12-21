@@ -1,11 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import { Workbook, ValueType } from 'exceljs';
 import { EntityManager, In } from 'typeorm';
 import { z } from 'zod';
 import { ApiError } from '../utils/api-error';
 import { ContentCalendar as Content } from '../entities/content-calendar.entity';
-import { formats, statuses, label } from '../constants/content-calendar';
-import { create, upload } from '../validators/content-calendar.validator';
-import { prepare } from './content-calendar.service';
+import { formats, primaryStatuses, label } from '../constants/content-calendar';
+import { create, upload, codes } from '../validators/content-calendar.validator';
+import { prepare, audit } from './content-calendar.service';
 import {
   cellValue,
   detect,
@@ -43,7 +44,7 @@ export async function parseExcel(
     };
     const before = errors.length;
     row.eachCell((cell) => {
-      if (cell.type === ValueType.Formula)
+      if (cell.type === ValueType.Formula && [...map.values()].includes(Number(cell.col)))
         errors.push({
           rowNumber,
           field: fields.find((k) => map.get(k) === Number(cell.col)) ?? cell.address,
@@ -74,35 +75,31 @@ export async function parseExcel(
     input.publishTime = excelTime(input.publishTime);
     input.format = normalize(input.format);
     const rawStatus = normalize(input.status);
-    input.status = rawStatus === 'SCHEDULED' ? 'PLANNED' : (rawStatus ?? 'PLANNED');
+    input.status = rawStatus ?? 'PLANNED';
     const parsed = create.safeParse(input);
     if (!parsed.success) {
       for (const issue of parsed.error.issues)
-        errors.push({ rowNumber, field: String(issue.path[0]), message: issue.message });
-    } else if (parsed.data.status === 'PUBLISHED' && !parsed.data.publishedAt) {
-      if (publicationColumn) {
         errors.push({
           rowNumber,
-          field: 'publishedAt',
-          message: 'Provide an actual publication timestamp with UTC offset.',
+          field: String(issue.path[0]),
+          code: codes[String(issue.path[0])],
+          message: issue.message,
         });
-      } else {
-        const warning = {
+    } else if (parsed.data.status === 'PUBLISHED' && !parsed.data.publishedAt) {
+      if (options.confirmScheduledPublication !== 'true')
+        warnings.push({
           rowNumber,
           field: 'publishedAt',
           message:
-            'The scheduled instant will be used as the actual publication time. Set confirmScheduledPublication=true to confirm.',
-        };
-        warnings.push(warning);
-        if (options.confirmScheduledPublication !== 'true') errors.push(warning);
-        else if (parsed.data.scheduledAt > new Date())
-          errors.push({
-            rowNumber,
-            field: 'publishedAt',
-            message: 'Publication cannot be in the future.',
-          });
-        else parsed.data.publishedAt = parsed.data.scheduledAt;
-      }
+            'Actual publication unknown. Review date will remain null unless you confirm the scheduled time.',
+        });
+      else if (parsed.data.scheduledAt > new Date())
+        errors.push({
+          rowNumber,
+          field: 'publishedAt',
+          message: 'Publication cannot be in the future.',
+        });
+      else parsed.data.publishedAt = parsed.data.scheduledAt;
     }
     const candidate =
       parsed.success && before === errors.length
@@ -120,11 +117,13 @@ export async function processExcel(
   m: EntityManager,
   data: Awaited<ReturnType<typeof parseExcel>>,
   commit: boolean,
+  replace = false,
+  batchId?: string,
 ) {
   const { rows, errors, warnings, projectId, options } = data;
   const candidates = rows.flatMap((r) => (r.candidate ? [r.candidate] : []));
   const seen = new Set<string>();
-  for (let i = 0; i < candidates.length; i += 400) {
+  for (let i = 0; !replace && i < candidates.length; i += 400) {
     const batch = candidates.slice(i, i + 400);
     const matches = await m.find(Content, {
       select: { headlineHash: true, scheduledAt: true },
@@ -164,6 +163,7 @@ export async function processExcel(
       focus,
       headline,
       status,
+      driveLocation: candidate?.link ?? null,
       validationStatus,
     };
   });
@@ -176,7 +176,12 @@ export async function processExcel(
     duplicates,
     warnings,
   };
-  if (!commit) return { ...summary, canImport: valid.length > 0, preview };
+  if (!commit)
+    return {
+      ...summary,
+      canImport: valid.length > 0,
+      preview: replace ? preview.slice(0, 50) : preview,
+    };
   if (!valid.length || (options.importMode === 'ALL_OR_NOTHING' && rows.length !== valid.length)) {
     const code = errors.some((e) => e.code === 'EXCEL_UNSUPPORTED_FORMULA')
       ? 'EXCEL_UNSUPPORTED_FORMULA'
@@ -192,7 +197,12 @@ export async function processExcel(
     });
   }
   // Stay below the SQL Server parameter limit even with all optional columns.
-  for (let i = 0; i < valid.length; i += 75) await m.insert(Content, valid.slice(i, i + 75));
+  for (let i = 0; i < valid.length; i += 75) {
+    const chunk = valid.slice(i, i + 75);
+    const inserted = chunk.map((r) => ({ ...r, id: randomUUID() }));
+    await m.insert(Content, inserted);
+    await audit(m, inserted, chunk[0].createdBy, 'IMPORT', batchId);
+  }
   return { ...summary, importedRows: valid.length, skippedRows: rows.length - valid.length };
 }
 
@@ -200,7 +210,7 @@ export async function workbook(project: string, rows: Content[] = [], range = ''
   if (rows.length > 1000)
     throw new ApiError(422, 'Narrow the export to 1000 records.', 'EXCEL_ROW_LIMIT_EXCEEDED');
   const book = new Workbook();
-  const sheet = book.addWorksheet('Content Calendar', { views: [{ state: 'frozen', ySplit: 6 }] });
+  const sheet = book.addWorksheet('Calendar', { views: [{ state: 'frozen', ySplit: 6 }] });
   sheet.columns = [3, 20, 14, 17, 26, 42, 36, 26, 20, 50, 34, 38].map((width) => ({
     width,
     style: { alignment: { vertical: 'top', wrapText: true } },
@@ -219,6 +229,7 @@ export async function workbook(project: string, rows: Content[] = [], range = ''
     cell.font = { bold: n === 2, size: n === 2 ? 18 : 11, color: { argb: 'FF104D3A' } };
     sheet.getRow(n).height = n === 2 ? 30 : 21;
   }
+  sheet.autoFilter = 'B6:L6';
   sheet.getRow(6).height = 30;
   fields.forEach((key, i) => {
     const cell = sheet.getRow(6).getCell(i + 2);
@@ -231,13 +242,19 @@ export async function workbook(project: string, rows: Content[] = [], range = ''
   for (let i = 7; i <= 1006; i++) {
     for (const [col, values] of [
       [4, formats],
-      [9, statuses],
+      [9, primaryStatuses],
     ] as const)
       sheet.getRow(i).getCell(col).dataValidation = {
         type: 'list',
         allowBlank: col === 9,
         showErrorMessage: true,
-        formulae: ['"' + values.map(label).join(',') + '"'],
+        formulae: [
+          '"' +
+            values
+              .map((v) => label(v).replace(' Brief', ' brief').replace(' Design', ' design'))
+              .join(',') +
+            '"',
+        ],
       };
   }
   rows.forEach((record, index) => {

@@ -9,25 +9,16 @@ import { menu } from '../constants/content-calendar';
 import * as v from '../validators/content-calendar.validator';
 import * as c from '../controllers/content-calendar.controller';
 
-const ALLOWED_SPREADSHEET_EXT = /\.(xlsx|xls|xlsm|xlsb|ods|csv)$/i;
-const ALLOWED_SPREADSHEET_MIMES = new Set([
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.ms-excel',
-  'application/vnd.ms-excel.sheet.macroenabled.12',
-  'application/vnd.ms-excel.sheet.binary.macroenabled.12',
-  'application/vnd.oasis.opendocument.spreadsheet',
-  'text/csv',
-  'application/csv',
-  'text/plain',
-  'application/octet-stream',
-  'application/zip',
-  '',
-]);
-
 const file = spreadsheet(
-  ALLOWED_SPREADSHEET_EXT,
-  ALLOWED_SPREADSHEET_MIMES,
-  'Only .xlsx, .xls, .xlsm, .xlsb, .ods, and .csv files are supported.',
+  /\.xls[xm]$/i,
+  new Set([
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'application/vnd.ms-excel.sheet.macroenabled.12',
+    'application/octet-stream',
+    'application/zip',
+  ]),
+  'Use XLSX or XLSM.',
+  6,
 );
 const parse =
   (schema: z.ZodType, key: 'body' | 'query' = 'body'): RequestHandler =>
@@ -60,6 +51,11 @@ router.get('/excel/template', c.read('template'));
 router.get('/excel/export', query, c.read('export'));
 router.post('/excel/preview', permission('create'), file, parse(v.upload), c.receive(false));
 router.post('/excel/import', permission('create'), file, parse(v.upload), c.receive(true));
+router.use('/excel/reupload', c.admin);
+router.post('/excel/reupload/preview', file, parse(v.reupload), c.replace(false));
+router.post('/excel/reupload', file, parse(v.confirm), c.replace(true));
+router.get('/excel/reupload/history', parse(v.history, 'query'), c.history);
+router.get('/excel/reupload/history/:id', params, c.history);
 router.patch('/bulk/status', permission('change_status'), parse(v.bulk), c.change('status', true));
 router.delete('/bulk/delete', permission('delete'), parse(v.remove), c.change('delete', true));
 router.get('/:id', params, c.read('details'));

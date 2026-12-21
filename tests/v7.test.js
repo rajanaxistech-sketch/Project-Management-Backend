@@ -89,14 +89,44 @@ EMAIL_FROM=test@example.com`,
       await runner.release();
     }
   }
+  const v8 = source.migrations.find(
+    (migration) =>
+      migration.name?.startsWith('CalendarV8') ||
+      migration.constructor.name.startsWith('CalendarV8'),
+  );
+  assert.ok(v8);
+  source.migrations = source.migrations.filter((migration) => migration !== v8);
   await source.runMigrations();
-  assert.deepEqual(await source.runMigrations(), []);
   for (const key of ['role', 'permission', 'admin'])
     await Object.values(require('../src/database/seeders/' + key + '.seeder'))[0](m);
   const admin = await m.findOneByOrFail('User', { email: 'admin@example.com' });
   const seed = require('../src/database/seeders/project.seeder').seedProjects;
   assert.equal(await seed(m, admin.id), 2);
   assert.equal(await seed(m, admin.id), 0);
+  await t.test('V8 preserves legacy READY records, IDs and links', async () => {
+    const project = await m.findOneByOrFail('Project', { key: 'healtheria' });
+    const id = randomUUID(),
+      link = 'https://drive.google.com/example?tab=1';
+    await m.insert('ContentCalendar', {
+      id,
+      projectId: project.id,
+      format: 'STATIC',
+      status: 'READY',
+      headline: 'Legacy',
+      focus: 'Example',
+      headlineHash: 'f'.repeat(64),
+      publishDate: '2020-01-01',
+      publishTime: '12:30',
+      scheduledAt: new Date('2020-01-01T12:30:00Z'),
+      link,
+    });
+    const before = await m.findOneByOrFail('ContentCalendar', { id });
+    source.migrations.push(v8);
+    await source.runMigrations();
+    assert.deepEqual(await source.runMigrations(), []);
+    assert.deepEqual(await m.findOneByOrFail('ContentCalendar', { id }), before);
+    await m.softDelete('ContentCalendar', id);
+  });
   const mail = require('../src/config/mail'),
     sent = [];
   mail.transport = {
@@ -172,7 +202,7 @@ EMAIL_FROM=test@example.com`,
       ...data,
       ...(seedKey === 'client' ? { companyId } : { projectIds: [p.id, outside.id] }),
     });
-    return { ...u, token: await login(u.email) };
+    return { ...u, roleId: role.id, token: await login(u.email) };
   };
   const client = await member('client'),
     dev = await member('developer');
@@ -403,6 +433,21 @@ EMAIL_FROM=test@example.com`,
   });
   await api('PATCH', prefix + 'content-calendar/' + calendar.id, { headline: 'Changed' });
   await api('PATCH', 'approvals/' + review.id + '/approve', {}, 409);
+  await t.test('V8 calendar replacement and publication lifecycle', () =>
+    require('./content-calendar-v8')({
+      api,
+      root,
+      token,
+      p,
+      second,
+      outside,
+      m,
+      calendar,
+      review,
+      db,
+      dev,
+    }),
+  );
   for (const key of (await get('dashboard/configuration')).map((w) => w.key))
     await get('dashboard/' + key + '?companyId=' + companyId);
   for (const actor of [client.token, dev.token, token]) {
@@ -431,6 +476,40 @@ EMAIL_FROM=test@example.com`,
     null,
   );
   await api('PUT', item + '/access', { userIds: [client.id] });
+  await t.test('Re-upload requires system Super Admin even with calendar grants', async () => {
+    await m.insert('Role', { seedKey: 'team_leader', name: 'Team Leader' });
+    const leader = await member('team_leader');
+    const path = prefix + 'content-calendar';
+    for (const actor of [client, dev, alt, leader]) {
+      for (const key of ['project.content_calendar.view', 'project.content_calendar.create']) {
+        const permission = await m.findOneByOrFail('Permission', { key });
+        await m.insert('RolePermission', { roleId: actor.roleId, permissionId: permission.id });
+      }
+      const options = await get(path + '/dropdowns', actor.token);
+      assert.ok(
+        options.canImportExcel && !options.canReuploadExcel && !options.canViewReuploadHistory,
+      );
+      for (const suffix of ['', '/preview'])
+        await api('POST', path + '/excel/reupload' + suffix, undefined, 403, actor.token);
+      await get(path + '/excel/reupload/history', actor.token, 403);
+    }
+    await api('POST', path + '/excel/reupload/preview', undefined, 401, '');
+    await api(
+      'POST',
+      'projects/' + outside.id + '/content-calendar/excel/reupload/preview',
+      undefined,
+      403,
+      client.token,
+    );
+    const inactive = await post('projects', { name: 'Inactive calendar', companyId });
+    await api('PATCH', 'projects/' + inactive.id + '/status', { isActive: false });
+    await api(
+      'POST',
+      'projects/' + inactive.id + '/content-calendar/excel/reupload/preview',
+      undefined,
+      409,
+    );
+  });
   const move = await issueCode(client.token);
   await api('PATCH', 'users/' + client.id + '/company', { companyId: two.id });
   assert.ok((await m.findOneByOrFail('PasswordChallenge', { id: move.challengeId })).invalidatedAt);

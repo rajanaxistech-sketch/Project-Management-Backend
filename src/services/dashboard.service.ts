@@ -179,7 +179,12 @@ async function calendar(r: Report) {
   return {
     total: sum('total'),
     published,
-    scheduled: sum('upcoming'),
+    scheduled: sum('total', 'SCHEDULED'),
+    upcomingCount: sum('upcoming'),
+    planned: sum('total', 'PLANNED'),
+    checkBrief: sum('total', 'CHECK_BRIEF'),
+    inDesign: sum('total', 'IN_DESIGN'),
+    approved: sum('total', 'APPROVED'),
     pending: eligible - published,
     overdue: sum('overdue'),
     reviewDue,
