@@ -17,7 +17,9 @@ export async function dropdown(a: Access) {
     order: { name: 'ASC' },
   });
   if (a.isSuperAdmin)
-    return roles.filter((r) => !r.isSystemRole).map(({ id, name }) => ({ id, name }));
+    return roles
+      .filter((r) => !r.isSystemRole)
+      .map(({ id, name, seedKey, isSystemRole }) => ({ id, name, seedKey, isSystemRole }));
   const links = await source.manager.find(RolePermission, { relations: { permission: true } });
   const blocked = new Set(
     links
@@ -26,7 +28,7 @@ export async function dropdown(a: Access) {
   );
   return roles
     .filter((r) => !r.isSystemRole && !blocked.has(r.id))
-    .map(({ id, name }) => ({ id, name }));
+    .map(({ id, name, seedKey, isSystemRole }) => ({ id, name, seedKey, isSystemRole }));
 }
 export async function permissions(id: string) {
   await findRole(id);
