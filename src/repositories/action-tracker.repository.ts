@@ -7,10 +7,11 @@ import {
   ActionTrackerSetting as Setting,
 } from '../entities/action-tracker.entity';
 import { User } from '../entities/user.entity';
+import { Project } from '../entities/project.entity';
 import { UserProject } from '../entities/user-project.entity';
 import { Access } from '../interfaces/access.interface';
 import { ActionRetaskRequest as Retask, ActionActivity } from '../entities/action-tracker.entity';
-import { actionTrackerKey } from '../constants/permissions';
+import { actionTrackerKey, SYSTEM } from '../constants/permissions';
 import {
   priorities,
   statuses,
@@ -46,11 +47,24 @@ export function owners(m: EntityManager, projectId: string, search?: string) {
   const qb = m
     .createQueryBuilder(User, 'u')
     .innerJoin('u.role', 'r')
-    .innerJoin(UserProject, 'link', 'link.userId=u.id AND link.projectId=:projectId', { projectId })
+    .innerJoin(Project, 'p', 'p.id=:projectId AND p.isActive=:active', { projectId, active: true })
+    .leftJoin(UserProject, 'link', 'link.userId=u.id AND link.projectId=p.id')
     .select(['u.id', 'u.name', 'u.firstName', 'u.lastName', 'u.email', 'r.id', 'r.name'])
     .where(
-      'u.isActive=:active AND r.isActive=:active AND r.isSystemRole=:off AND (r.seedKey IN (:...staff) OR (r.seedKey IS NULL AND EXISTS (SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE rp.role_id=r.id AND p."key"=:work AND p.is_active=:active)))',
-      { active: true, off: false, staff, work: actionTrackerKey + '.work' },
+      `u.isActive=:active AND r.isActive=:active AND (
+        (r.isSystemRole=:on AND r.systemKey=:superAdmin)
+        OR (r.isSystemRole=:off AND r.seedKey=:clientRole AND u.companyId=p.companyId AND (u.restrictProjects=:off OR link.userId IS NOT NULL))
+        OR (r.isSystemRole=:off AND link.userId IS NOT NULL AND (r.seedKey IN (:...staff) OR (r.seedKey IS NULL AND EXISTS (SELECT 1 FROM role_permissions rp JOIN permissions perm ON perm.id=rp.permission_id WHERE rp.role_id=r.id AND perm."key"=:work AND perm.is_active=:active))))
+      )`,
+      {
+        active: true,
+        on: true,
+        off: false,
+        superAdmin: SYSTEM,
+        clientRole: 'client',
+        staff,
+        work: actionTrackerKey + '.work',
+      },
     );
   if (search) qb.andWhere("LOWER(u.name) LIKE :term ESCAPE '!'", { term: term(search) });
   return qb.orderBy('u.name').getMany();

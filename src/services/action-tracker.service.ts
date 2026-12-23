@@ -24,11 +24,11 @@ async function requireOwner(m: EntityManager, c: Context, id: string, tracker = 
       'INVALID_TRACKER_OWNER',
     );
   const user = await m.findOneBy(User, { id });
-  if (!user) throw new ApiError(400, 'Unknown employee.', 'ASSIGNEE_NOT_FOUND');
-  if (!user.isActive) throw new ApiError(400, 'Inactive employee.', 'ASSIGNEE_INACTIVE');
+  if (!user) throw new ApiError(400, 'Unknown user.', 'ASSIGNEE_NOT_FOUND');
+  if (!user.isActive) throw new ApiError(400, 'Inactive user.', 'ASSIGNEE_INACTIVE');
   if (!(await m.existsBy('UserProject', { projectId: c.project.id, userId: id })))
-    throw new ApiError(400, 'Employee outside project.', 'ASSIGNEE_NOT_IN_PROJECT');
-  throw new ApiError(400, 'Choose an eligible internal employee.', 'ASSIGNEE_NOT_ELIGIBLE');
+    throw new ApiError(400, 'User outside project.', 'ASSIGNEE_NOT_IN_PROJECT');
+  throw new ApiError(400, 'Choose an eligible project member.', 'ASSIGNEE_NOT_ELIGIBLE');
 }
 export async function configure(m: EntityManager, c: Context, input: z.infer<typeof v.settings>) {
   await requireOwner(m, c, input.trackerOwnerId, true);

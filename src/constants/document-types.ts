@@ -1,4 +1,4 @@
-﻿import { storage as s } from '../config/env';
+import { storage as s } from '../config/env';
 export const categories = [
   'IMAGE',
   'PDF',
@@ -69,6 +69,7 @@ add(
   'docx',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document application/zip',
   'container',
+  true,
 );
 add(
   'SPREADSHEET',
@@ -81,6 +82,7 @@ add(
   'pptx',
   'application/vnd.openxmlformats-officedocument.presentationml.presentation application/zip',
   'container',
+  true,
 );
 add('DOCUMENT', 'odt', 'application/vnd.oasis.opendocument.text application/zip', 'container');
 add(

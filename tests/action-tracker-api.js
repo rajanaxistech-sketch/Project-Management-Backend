@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const { Workbook } = require('exceljs');
 module.exports = async function trackerApi({ source, base, admin, password }) {
   const m = source.manager;
@@ -74,7 +74,11 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
   await get('/settings');
   await http('PUT', path + '/settings', A, { trackerName: 'Tracker', trackerOwnerId: dev.id });
   await get('/settings', C, 403);
-  assert.equal((await get('/assignees')).length, 2);
+  const assignees = await get('/assignees');
+  assert.ok(assignees.some((u) => u.id === dev.id));
+  assert.ok(assignees.some((u) => u.id === alt.id));
+  assert.ok(assignees.some((u) => u.id === client.id));
+  assert.ok(assignees.some((u) => u.role === 'Super Admin'));
   assert.equal((await get('/assignees?search=Dev'))[0].id, dev.id);
   const input = { action: 'Landing' };
   const assignment = {

@@ -42,7 +42,7 @@ export const read =
       case 'assignees':
         return ok(
           res,
-          'Eligible employees.',
+          'Eligible assignees.',
           (await repo.owners(source.manager, c.project.id, q.search)).map(({ id, name, role }) => ({
             id,
             name,

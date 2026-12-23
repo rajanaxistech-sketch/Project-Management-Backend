@@ -1,4 +1,4 @@
-﻿const { test } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -99,8 +99,10 @@ test('central extension allowlist and blocked scripts', () => {
     assert.throws(() => ruleFor({ originalname: 'file.' + ext }), {
       code: 'UNSUPPORTED_FILE_EXTENSION',
     });
-  for (const ext of 'svg xml md docx zip ai xls'.split(' '))
+  for (const ext of 'svg xml md doc zip ai xls'.split(' '))
     assert.equal(formats.get(ext).canPreview, false);
+  assert.equal(formats.get('docx').canPreview, true);
+  assert.equal(formats.get('pptx').canPreview, true);
 });
 for (const [extension, main] of Object.entries({
   docx: 'word/document.xml',
