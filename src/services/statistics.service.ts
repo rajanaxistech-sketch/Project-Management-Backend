@@ -9,8 +9,10 @@ import { today } from '../utils/action-tracker-flag';
 import { context, scope } from '../repositories/action-tracker.repository';
 import { ApiError } from '../utils/api-error';
 import { modules } from './approval.service';
+import { categoryFilters, validFilters } from '../validators/task-category.validator';
 export const filters = z
   .strictObject({
+    ...categoryFilters,
     companyId: uuid.optional(),
     projectId: uuid.optional(),
     employeeId: uuid.optional(),
@@ -24,6 +26,7 @@ export const filters = z
     page: listFields.page,
     limit: listFields.limit.default(50),
   })
+  .refine(validFilters, 'Conflicting category filters')
   .refine(
     (q) =>
       (!q.fromDate && !q.toDate) ||
@@ -90,6 +93,11 @@ export function actionWhere(r: Report, logs = false) {
     visible,
     employeeId ? (logs ? 'l.user_id' : 'a.owner_id') + '=:employeeId' : '1=1',
     q.status ? 'a.status=:status' : '1=1',
+    q.taskCategoryId
+      ? 'a.task_category_id=:taskCategoryId'
+      : q.uncategorized
+        ? 'a.task_category_id IS NULL'
+        : '1=1',
     q.priority ? 'a.priority=:priority' : '1=1',
   ].join(' AND ');
 }

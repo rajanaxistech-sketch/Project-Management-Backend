@@ -63,7 +63,16 @@ export class ActionTrackerSetting extends TrackerRecord {
 @Check('tracker_priority', "priority IN ('" + Object.values(Priority).join("','") + "')")
 @Check('tracker_status', "status IN ('" + Object.values(Status).join("','") + "')")
 @Check('tracker_source', "source IN ('MANUAL','EXCEL')")
+@Index('tracker_category', ['taskCategoryId'])
+@Index('tracker_project_category', ['projectId', 'taskCategoryId'])
 export class ActionTrackerItem extends TrackerRecord {
+  @Column({ name: 'task_category_id', type: uuid, nullable: true }) taskCategoryId!: string | null;
+  @ManyToOne('TaskCategory', { nullable: true, onDelete: 'NO ACTION' })
+  @JoinColumn([
+    { name: 'task_category_id', referencedColumnName: 'id' },
+    { name: 'project_id', referencedColumnName: 'projectId' },
+  ])
+  taskCategory!: import('./task-category.entity').TaskCategory | null;
   @Column({ name: 'reference_no', length: 50 }) referenceNo!: string;
   @Column(text) action!: string;
   @Column({ name: 'business_unit', type: String, length: 255, nullable: true }) businessUnit!:

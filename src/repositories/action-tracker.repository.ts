@@ -6,6 +6,7 @@ import {
   ActionTrackerUpdate as Update,
   ActionTrackerSetting as Setting,
 } from '../entities/action-tracker.entity';
+import { TaskCategory } from '../entities/task-category.entity';
 import { User } from '../entities/user.entity';
 import { Project } from '../entities/project.entity';
 import { UserProject } from '../entities/user-project.entity';
@@ -36,9 +37,9 @@ export function context(project: ProjectInfo, a: Access) {
   const admin = a.isSuperAdmin,
     client = !admin && a.account.role.seedKey === 'client',
     projectManager = !admin && a.account.role.seedKey === 'project_manager',
-    manager = admin || client || projectManager;
+    manager = admin || projectManager;
   const has = (key: string) => a.permissions.includes(actionTrackerKey + '.' + key);
-  if (!manager && !(staff.includes(a.account.role.seedKey ?? '') || has('work')))
+  if (!manager && !client && !(staff.includes(a.account.role.seedKey ?? '') || has('work')))
     throw new ApiError(403, 'Tracker role not configured.', 'ACTION_ACCESS_DENIED');
   return { project, user: a.account.id, day: today(), admin, client, manager, has };
 }
@@ -75,13 +76,22 @@ export function permissions(c: Context, a: Item, pending: boolean) {
   const isOwn = a.createdBy === c.user || a.ownerId === c.user,
     working = a.status !== Status.COMPLETED && a.status !== Status.CANCELLED;
   return {
-    canEdit: c.manager || (isOwn && c.has('edit')),
+    canEdit:
+      c.manager ||
+      (a.createdBy === c.user && (!c.client || !previouslyAssigned(a)) && c.has('edit')),
     canDelete: c.manager || (a.createdBy === c.user && !previouslyAssigned(a) && c.has('delete')),
     canAssign: c.manager,
-    canRequestRetask: false,
-    canApproveRetask: c.manager && pending,
+    canRequestRetask:
+      c.client &&
+      previouslyAssigned(a) &&
+      a.status !== Status.CANCELLED &&
+      !pending &&
+      c.has('edit'),
+    canApproveRetask: c.admin && pending,
     canUpdateStatus:
-      working && (c.manager || (isOwn && (!!a.estimatedHours || !a.ownerId) && c.has('change_status'))),
+      working &&
+      !c.client &&
+      (c.manager || (isOwn && (!!a.estimatedHours || !a.ownerId) && c.has('change_status'))),
     canAddNotes: (c.manager || isOwn) && c.has('edit'),
     canViewEstimatedHours: true,
   };
@@ -101,7 +111,11 @@ export async function settings(m: EntityManager, p: ProjectInfo) {
   };
 }
 export function scope(c: Context) {
-  return c.manager ? '1=1' : '(a.createdBy=:actor OR a.ownerId=:actor)';
+  return c.manager
+    ? '1=1'
+    : c.client
+      ? 'a.createdBy=:actor'
+      : '(a.createdBy=:actor OR a.ownerId=:actor)';
 }
 export async function records(m: EntityManager, c: Context, ids: string[]) {
   const rows = await m
@@ -134,11 +148,13 @@ function filtered(m: EntityManager, c: Context, q: Partial<Query>) {
   const qb = m
     .createQueryBuilder(Item, 'a')
     .withDeleted()
+    .leftJoin('a.taskCategory', 'category')
     .leftJoin('a.owner', 'u')
     .innerJoin('a.creator', 'creator')
     .leftJoin(Retask, 'pending', "pending.actionId=a.id AND pending.status='PENDING'")
     .leftJoin(Update, 'n', 'n.id = ' + latest)
     .where('a.projectId = :projectId AND a.deletedAt IS NULL')
+    .andWhere(scope(c))
     .setParameters({
       projectId: project.id,
       projectName: project.name,
@@ -147,6 +163,9 @@ function filtered(m: EntityManager, c: Context, q: Partial<Query>) {
     });
   for (const key of ['priority', 'source', 'status', 'createdBy'] as const)
     if (q[key]) qb.andWhere({ [key]: q[key] });
+  if (q.taskCategoryId)
+    qb.andWhere('a.taskCategoryId=:categoryId', { categoryId: q.taskCategoryId });
+  if (q.uncategorized) qb.andWhere('a.taskCategoryId IS NULL');
   if (q.assignedToMe) qb.andWhere('a.ownerId = :actor');
   if (q.flag) qb.andWhere(conditions[q.flag]);
   if (q.assignedTo) qb.andWhere('a.ownerId=:assigned', { assigned: q.assignedTo });
@@ -188,7 +207,16 @@ export async function items(
   exporting = false,
 ) {
   const qb = filtered(m, ctx, q)
-    .addSelect(['u.id', 'u.name', 'creator.id', 'creator.name', ...(exporting ? ['u.email'] : [])])
+    .addSelect([
+      'category.id',
+      'category.name',
+      'category.isActive',
+      'u.id',
+      'u.name',
+      'creator.id',
+      'creator.name',
+      ...(exporting ? ['u.email'] : []),
+    ])
     .addSelect('pending.id', 'pending_id')
     .addSelect('n.notes', 'latest');
   if (id)
@@ -269,7 +297,26 @@ export async function summary(c: Context, q: Query) {
   const { critical, high, medium, low, ...out } = Object.fromEntries(
     Object.entries(row).map(([k, v]) => [k, Number(v)]),
   );
-  return { ...out, priorities: { critical, high, medium, low } };
+  const groups = await filtered(source.manager, c, q)
+    .select('a.taskCategoryId', 'id')
+    .addSelect('category.name', 'name')
+    .addSelect('COUNT(*)', 'total')
+    .addSelect('COUNT(CASE WHEN ' + open + ' THEN 1 END)', 'pending')
+    .addSelect('COUNT(CASE WHEN ' + conditions.COMPLETED + ' THEN 1 END)', 'completed')
+    .addSelect('COUNT(CASE WHEN ' + conditions.OVERDUE + ' THEN 1 END)', 'overdue')
+    .groupBy('a.taskCategoryId')
+    .addGroupBy('category.name')
+    .orderBy('category.name')
+    .getRawMany();
+  const categorySummary = groups.map((g) => ({
+    taskCategoryId: g.id,
+    categoryName: g.name ?? 'Uncategorized',
+    totalActions: Number(g.total),
+    pendingActions: Number(g.pending),
+    completedActions: Number(g.completed),
+    overdueActions: Number(g.overdue),
+  }));
+  return { ...out, categorySummary, priorities: { critical, high, medium, low } };
 }
 export async function history(c: Context, id: string, q: Pick<Query, 'page' | 'limit'>) {
   const m = source.manager;
@@ -343,6 +390,21 @@ export async function timeline(c: Context, id: string, q: Query) {
     ),
   };
 }
+export async function categoryMap(
+  m: EntityManager,
+  projectId: string,
+  ids: string[],
+  withDeleted = false,
+) {
+  const rows = ids.length
+    ? await m.find(TaskCategory, {
+        where: { projectId, id: In(ids) },
+        select: { id: true, name: true, isActive: true },
+        withDeleted,
+      })
+    : [];
+  return new Map(rows.map((x) => [x.id, x]));
+}
 export async function requests(
   m: EntityManager,
   c: Context,
@@ -365,6 +427,7 @@ export async function requests(
     if (!row) throw new ApiError(404, 'Request not found.', 'RETASK_REQUEST_NOT_FOUND');
     return { rows: [row], total: 1 };
   }
+  qb.addSelect(['a.id', 'a.taskCategoryId']);
   const [rows, total] = await qb
     .orderBy('t.createdAt', 'DESC')
     .addOrderBy('t.id', 'DESC')
@@ -372,5 +435,22 @@ export async function requests(
     .limit(q.limit)
     .getManyAndCount();
   if (id && !rows.length) throw new ApiError(404, 'Request not found.', 'RETASK_REQUEST_NOT_FOUND');
+  const ids = new Set<string>();
+  for (const row of rows) {
+    const proposed = (row.proposedChanges as { taskCategoryId?: string | null }).taskCategoryId;
+    if (proposed) ids.add(proposed);
+    if (row.item.taskCategoryId) ids.add(row.item.taskCategoryId);
+  }
+  const categories = await categoryMap(m, c.project.id, [...ids], true);
+  for (const row of rows) {
+    const proposed = (row.proposedChanges as { taskCategoryId?: string | null }).taskCategoryId;
+    Object.assign(row, {
+      currentTaskCategory: categories.get(row.item.taskCategoryId ?? '') ?? null,
+      ...(proposed !== undefined
+        ? { proposedTaskCategory: categories.get(proposed ?? '') ?? null }
+        : {}),
+      item: undefined,
+    });
+  }
   return { rows, total };
 }

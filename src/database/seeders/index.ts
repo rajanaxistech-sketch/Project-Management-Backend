@@ -8,6 +8,7 @@ import { source } from '../data-source';
 import { seedRoles } from './role.seeder';
 import { seedAdmin } from './admin.seeder';
 import { seedSettings } from './setting.seeder';
+import { seedTaskCategories } from './task-category.seeder';
 void run(async () => {
   const created = await source.transaction(async (manager) => {
     await lockAccess(manager);
@@ -18,10 +19,13 @@ void run(async () => {
       role: { systemKey: SYSTEM, isActive: true },
       isActive: true,
     });
+    const projects = await seedProjects(manager, admin.id);
+    const taskCategories = await seedTaskCategories(manager, admin.id);
     return {
       roles,
       catalog,
-      projects: await seedProjects(manager, admin.id),
+      projects,
+      taskCategories,
       administrators,
       settings: await seedSettings(manager),
     };

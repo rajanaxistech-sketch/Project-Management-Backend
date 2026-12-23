@@ -1,4 +1,4 @@
-﻿const { test } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { PGlite } = require('@electric-sql/pglite');
 const { EventEmitter } = require('node:events');
@@ -82,7 +82,8 @@ EMAIL_FROM=test@example.com`,
   const v6 = source.migrations.find((x) => x.constructor.name.startsWith('PasswordCategoryV6'));
   assert.ok(v6);
   const v7 = source.migrations.find((x) => x.constructor.name.startsWith('WorkspaceV7'));
-  source.migrations = source.migrations.filter((x) => x !== v6 && x !== v7);
+  const v9 = source.migrations.find((x) => x.constructor.name.startsWith('TaskCategoryV9'));
+  source.migrations = source.migrations.filter((x) => x !== v6 && x !== v7 && x !== v9);
   if (nativePort)
     assert.equal(
       (await m.query("SELECT tablename FROM pg_tables WHERE schemaname='public'")).length,
@@ -226,6 +227,51 @@ EMAIL_FROM=test@example.com`,
   );
   assert.equal((await m.query('SELECT * FROM projects'))[0].company_id, undefined);
   source.migrations.push(v7);
+  await source.runMigrations();
+  // At the V8 boundary preserve assigned and imported actions and pre-category proposals.
+  const pendingAction = randomUUID();
+  for (const [id, status, origin] of [
+    [pendingAction, 'IN_PROGRESS', 'MANUAL'],
+    [randomUUID(), 'COMPLETED', 'EXCEL'],
+  ]) {
+    await insert('action_tracker_items', {
+      id,
+      project_id: projects[0].id,
+      reference_no: 'ACT-' + status,
+      action: 'Existing',
+      created_by: legacyClient,
+      owner_id: legacyClient,
+      priority: 'HIGH',
+      date_raised: '2025-01-01',
+      due_date: '2025-01-02',
+      identity_hash: id,
+      status,
+      source: origin,
+    });
+  }
+  await insert('action_retask_requests', {
+    action_id: pendingAction,
+    requested_by: legacyClient,
+    request_reason: 'Legacy',
+    original_data: '{}',
+    proposed_changes: '{"action":"Updated"}',
+    action_version: 1,
+    status: 'PENDING',
+  });
+  const originals = await m.query('SELECT * FROM action_tracker_items ORDER BY reference_no');
+  const pending = await m.query('SELECT * FROM action_retask_requests');
+  source.migrations.push(v9);
+  await source.runMigrations();
+  assert.deepEqual(
+    await m.query('SELECT * FROM action_tracker_items ORDER BY reference_no'),
+    originals.map((row) => ({ ...row, task_category_id: null })),
+  );
+  assert.deepEqual(await m.query('SELECT * FROM action_retask_requests'), pending);
+  await source.undoLastMigration();
+  assert.deepEqual(
+    await m.query('SELECT * FROM action_tracker_items ORDER BY reference_no'),
+    originals,
+  );
   await source.runMigrations();
   assert.deepEqual(await source.runMigrations(), []);
   assert.equal(await m.count('PasswordCategory'), 3);

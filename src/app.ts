@@ -3,6 +3,7 @@ import helmet from 'helmet';
 import cors from 'cors';
 import { appConfig } from './config/env';
 import documents from './routes/document-library.routes';
+import categories from './routes/task-category.routes';
 import tracker from './routes/action-tracker.routes';
 import calendar from './routes/content-calendar.routes';
 import routes from './routes';
@@ -22,6 +23,10 @@ app.use(
 app.use(
   ['/api/projects/:projectId/content-calendar', '/api/v1/projects/:projectId/content-calendar'],
   calendar,
+);
+app.use(
+  ['/api/projects/:projectId/task-categories', '/api/v1/projects/:projectId/task-categories'],
+  categories,
 );
 app.use(
   ['/api/projects/:projectId/action-tracker', '/api/v1/projects/:projectId/action-tracker'],

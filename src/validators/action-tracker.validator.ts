@@ -19,7 +19,9 @@ const optional = (n: number) =>
     .transform((s) => s || null);
 const date = z.iso.date().refine((s) => s >= '0001-01-01', 'Invalid calendar date');
 const notes = text(5000);
+import { categoryFilters, validFilters } from './task-category.validator';
 const fields = {
+  taskCategoryId: uuid.nullish(),
   action: text(5000),
   priority: z.enum(Priority).nullish(),
   dueDate: date.nullish(),
@@ -78,7 +80,11 @@ export const excelSchema = (day = today()) =>
 export type Input = z.infer<ReturnType<typeof excelSchema>>;
 export const update = z.strictObject({ notes, visibility: z.enum(visibility).default('INTERNAL') });
 export const change = update.extend({ status, notes: notes.optional() });
-export const assign = z.strictObject({ ...assignment, notes: notes.optional() });
+export const assign = z.strictObject({
+  ...assignment,
+  taskCategoryId: uuid.nullish(),
+  notes: notes.optional(),
+});
 export const due = z.strictObject({ dueDate: date, reason: reason.optional() });
 export const estimation = z.strictObject({ estimatedHours, reason: reason.optional() });
 export const reopen = z.strictObject({ status: status.default(Status.IN_PROGRESS), reason });
@@ -113,6 +119,7 @@ export const requests = page.extend({
 });
 export const list = page
   .extend({
+    ...categoryFilters,
     search: listFields.search,
     assignedTo: uuid.optional(),
     createdBy: uuid.optional(),
@@ -150,9 +157,11 @@ export const list = page
         (q.raisedFrom && q.raisedTo && q.raisedFrom > q.raisedTo)
       ),
     'Invalid date range',
-  );
+  )
+  .refine(validFilters, 'Conflicting category filters');
 export type Query = z.infer<typeof list>;
 export const codes: Record<string, string> = {
+  taskCategoryId: 'TASK_CATEGORY_INVALID',
   action: 'ACTION_REQUIRED',
   estimatedHours: 'INVALID_ESTIMATED_HOURS',
   assignedTo: 'INVALID_ASSIGNEE',

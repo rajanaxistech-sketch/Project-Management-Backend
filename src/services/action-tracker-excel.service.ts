@@ -1,4 +1,7 @@
 import { EntityManager, In } from 'typeorm';
+import { TaskCategory } from '../entities/task-category.entity';
+import { categoryKey, name } from '../validators/task-category.validator';
+import { options } from './task-category.service';
 import { source } from '../database/data-source';
 import { ActionTrackerItem as Item } from '../entities/action-tracker.entity';
 import { Source, Status, normalize } from '../constants/action-tracker';
@@ -56,9 +59,17 @@ export async function download(c: repo.Context, query?: Query) {
       businessUnit: c.project.name,
       owner: x.assignedTo ? display(x.assignedTo) : '',
     })),
+    (await options(c.project.id)).map((x) => x.name),
   );
 }
-type Issue = { rowNumber: number; field: string; code: string; message: string };
+type Issue = {
+  column?: string;
+  value?: string;
+  rowNumber: number;
+  field: string;
+  code: string;
+  message: string;
+};
 type Match =
   { rowNumber: number; referenceNo?: string } | { actionId: string; referenceNo: string };
 export async function processRows(
@@ -77,7 +88,15 @@ export async function processRows(
   if (trackerName && normalize(trackerName) !== normalize(settings.trackerName))
     warnings.push('Tracker name differs from project settings. Settings will not change.');
   const schema = excelSchema(c.day);
-  const checked = rows.map(({ rowNumber, owner, invalid, input }) => {
+  const categories = new Map(
+    (
+      await m.find(TaskCategory, {
+        where: { projectId },
+        select: { id: true, normalizedName: true, isActive: true },
+      })
+    ).map((x) => [x.normalizedName, x]),
+  );
+  const checked = rows.map(({ rowNumber, owner, invalid, input, taskCategory }) => {
     const matches = resolve(owner);
     const issues: Issue[] = invalid.map((field) => ({
       rowNumber,
@@ -101,7 +120,24 @@ export async function processRows(
           ? 'Multiple employees match. Use a unique email.'
           : 'No eligible employee matches this project.',
       });
-    const result = schema.safeParse({ ...input, assignedTo: owner ? matches[0]?.id : undefined });
+    const category =
+      taskCategory && name.safeParse(taskCategory).success
+        ? categories.get(categoryKey(taskCategory))
+        : undefined;
+    if (taskCategory && !category?.isActive)
+      issues.push({
+        rowNumber,
+        field: 'taskCategory',
+        column: 'Task Category',
+        value: taskCategory,
+        code: category ? 'TASK_CATEGORY_INACTIVE' : 'TASK_CATEGORY_NOT_FOUND',
+        message: 'Task category is not available in the selected project.',
+      });
+    const result = schema.safeParse({
+      ...input,
+      taskCategoryId: category?.id ?? null,
+      assignedTo: owner ? matches[0]?.id : undefined,
+    });
     if (!result.success)
       for (const i of result.error.issues) {
         const field = String(i.path[0]);

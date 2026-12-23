@@ -12,6 +12,7 @@ import { paginate } from '../utils/pagination';
 import { actions, dependencies, requireUnused, usage } from './project-usage.service';
 import { adminWrite, deny } from './access.service';
 import { ApiError } from '../utils/api-error';
+import { seedDefaultTaskCategoriesForProject } from '../database/seeders/task-category.seeder';
 export async function replaceProjects(m: EntityManager, a: Access, userId: string, ids: string[]) {
   if (!a.isSuperAdmin) deny();
   if (ids.some((id) => !a.projects.some((p) => p.id === id)))
@@ -127,7 +128,9 @@ export function create(actor: User, name: string, companyId: string) {
       createdBy: actor.id,
       isActive: true,
     });
-    return info(await m.save(p));
+    const saved = await m.save(p);
+    await seedDefaultTaskCategoriesForProject(m, saved.id, actor.id);
+    return info(saved);
   });
 }
 export function change(
@@ -156,6 +159,8 @@ export function change(
       p.isActive = input.isActive;
     }
     p.updatedBy = actor.id;
-    return info(await m.save(p));
+    const saved = await m.save(p);
+    await seedDefaultTaskCategoriesForProject(m, saved.id, actor.id);
+    return info(saved);
   });
 }

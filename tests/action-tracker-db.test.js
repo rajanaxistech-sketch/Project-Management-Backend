@@ -1,4 +1,4 @@
-﻿const { test } = require('node:test');
+const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { PGlite } = require('@electric-sql/pglite');
 const { EventEmitter, once } = require('node:events');
@@ -12,7 +12,7 @@ test('Action Tracker V5 migration and HTTP lifecycle', async (t) => {
   const cwd = process.cwd(),
     temp = fs.mkdtempSync(path.join(os.tmpdir(), 'pms-test-'));
 
-  const db = new PGlite();
+  const db = process.env.V9_PG_PORT ? null : new PGlite();
   t.after(async () => {
     process.chdir(cwd);
     await db?.close();
@@ -25,11 +25,11 @@ test('Action Tracker V5 migration and HTTP lifecycle', async (t) => {
   fs.writeFileSync(
     'env/.env.stage',
     `INITIAL_COMPANY_NAME=Fixture
-DB_HOST=invalid
-DB_PORT=5432
-DB_NAME=postgres
+DB_HOST=127.0.0.1
+DB_PORT=${process.env.V9_PG_PORT || 5432}
+DB_NAME=pms_v9_test
 DB_USERNAME=test
-DB_PASSWORD=test
+DB_PASSWORD=${process.env.V9_PG_SECRET || 'test'}
 DB_SSL=false
 JWT_SECRET=${randomUUID()}
 JWT_EXPIRES_IN=1h
@@ -66,7 +66,11 @@ EMAIL_FROM=test@example.com`,
   t.after(() => source.destroy());
   const last = source.migrations.find((x) => x.constructor.name.startsWith('TrackerV5'));
   const later = source.migrations.filter(
-    (x) => x === last || x.constructor.name.startsWith('WorkspaceV7'),
+    (x) =>
+      x === last ||
+      x.constructor.name.startsWith('TaskCategoryV9') ||
+      x.constructor.name.startsWith('TaskCategoryDefaultSeeder') ||
+      x.constructor.name.startsWith('WorkspaceV7'),
   );
   source.migrations = source.migrations.filter((x) => !later.includes(x));
   await source.runMigrations();
@@ -95,11 +99,18 @@ EMAIL_FROM=test@example.com`,
   );
   source.migrations.push(...later);
   await source.runMigrations();
+  await source.undoLastMigration();
+  assert.equal(
+    (await m.query('SELECT reference_no FROM action_tracker_items'))[0].reference_no,
+    'ACT-0001',
+  );
+  await source.runMigrations();
   const seed = require('../src/database/seeders/permission.seeder').seedPermissions;
   await seed(m);
   assert.equal(await seed(m), 0);
   await require('../src/database/seeders/project.seeder').seedProjects(m, admin.id);
   const old = await m.findOneByOrFail('ActionTrackerItem', { id: legacy });
+  assert.equal(old.taskCategoryId, null);
   assert.equal(old.referenceNo, 'ACT-0001');
   assert.equal(old.person, 'Contact');
   assert.equal(old.ownerId, admin.id);

@@ -768,3 +768,76 @@ Use /dashboard/configuration for supported filters. Date bounds are inclusive, p
 ### Verification commands
 
 Run npm test for unit tests and temporary PGlite integrations. Run node scripts/test-v7-postgres.js with PostgreSQL tools in PG_BIN for disposable native clusters. The Windows default is PostgreSQL 18. For local SQL Server use node scripts/test-v7-sql.js with v7, password-migration, sync or api as its argument after building. The runner needs a loopback SQL login able to create and drop its own random test database. It writes a temporary test profile and cleans up after execution. The test suites use generated keys and mock SMTP. Never point optional integration environment variables at operational databases.
+
+## V9 · Project task categories
+
+Each active company contains projects. In Project Management, **Task Category** appears between Content Calendar and Action Tracker. These categories classify actions only. Password categories remain independent. The retired Tasks module stays disabled.
+
+### Default Task Category Seeders & Project Initialization
+
+`npm run seeders` (`src/database/seeders/task-category.seeder.ts`) and Project Master project creation (`POST /projects`) automatically initialize eight approved default Task Categories independently per eligible project:
+
+1. Website Content Writing
+2. Graphic Designing
+3. Website Development
+4. Social Media Marketing
+5. Video Editing
+6. SEO
+7. Meta Advertising
+8. Website Maintenance
+
+- **One-time project initialization tracking:** Migration `1798416000000-TaskCategoryDefaultSeeder` adds `projects.task_categories_seeded_at`. Once a project is initialized, subsequent `npm run seeders` runs skip it.
+- **Preservation of admin changes:** Renamed default categories remain renamed, deactivated defaults remain inactive, intentionally deleted defaults are not recreated, and existing custom or normalized-matching categories are preserved.
+
+### Access and behavior
+
+The catalog seeder grants Super Admin the five `project.task_category` actions. Grant other roles `.view` and the individual write permissions they need. Existing custom grants remain intact. An authenticated tracker viewer can select active options without a category management grant. Every route resolves company and project access from the session and project UUID. Only Super Admin sees category actor IDs and dependency counts.
+
+Use `/api/v1/projects/:projectId/task-categories` or its `/api/projects/:projectId/task-categories` alias. Management writes also require view.
+
+| Method | Suffix | Permission | Request or result |
+|---|---|---|---|
+| POST | / | create | Send only name. Returns 201 with active category |
+| GET | / | view | page, limit, search, isActive, sortBy and sortOrder |
+| GET | /dropdown | view or project.action_tracker.view | Active id and name pairs, optional search |
+| GET | /:categoryId | view | Current details and usage flags |
+| PATCH | /:categoryId | edit | Send only name |
+| PATCH | /:categoryId/status | change_status | Send boolean isActive |
+| GET | /:categoryId/usage | view | isInUse and permission-aware canDelete |
+| DELETE | /:categoryId | delete | Soft-delete unused category, returns 200 with id |
+
+Names are Unicode NFC, trimmed and space-normalized. They must contain 1–100 characters and no control characters. A filtered unique index enforces one live normalized lowercase name per project, including inactive categories. Sort by name, createdAt, updatedAt or isActive using ASC or DESC. Renaming updates the displayed relationship on all linked actions. Deactivation preserves history and prevents new selections. Reactivation restores selection. Deletion checks retained actions including soft-deleted ones and pending re-task proposals under the existing project write transaction. A dependency returns 409 TASK_CATEGORY_IN_USE. Project usage includes historical task categories.
+
+### Tracker integration
+
+Under the same project prefix use `action-tracker`. POST creation, PATCH /:id, PATCH /:id/assign and each entry in PATCH /bulk/assign accept optional `taskCategoryId`. An omitted field preserves the current association, a UUID selects an active category from this project, and explicit null clears it. On creation omission means uncategorized. Resending the same inactive ID is safe. Assignment and reassignment still require assignedTo, estimatedHours, priority and dueDate. Bulk status, work logs and notes need no category.
+
+GET list and detail return `taskCategoryId` and `taskCategory` (id, name, isActive), both null for unclassified actions. Filter list, /summary, /excel/export, /work-summary, /employee-work-summary and action data in GET /api/v1/dashboard/:widget with taskCategoryId or uncategorized=true. Combining both returns 400. The tracker summary adds categorySummary with ID, categoryName and totalActions, completedActions, pendingActions and overdueActions. Pending uses the existing open condition, excluding completed and cancelled actions. Counts respect tracker visibility.
+
+Clients edit their own submissions before assignment. After assignment use POST /:id/retask-requests with requestReason and proposedChanges.taskCategoryId (UUID or null). GET /retask-requests/:requestId includes currentTaskCategory and, when requested, proposedTaskCategory. Existing PATCH approve, reject and withdraw routes apply the same version checks. The approvals API also supports ACTION_RETASK. Approval rechecks availability before committing. An invalid new association returns 409 and leaves the request pending. Rejection and withdrawal leave the action unchanged. Existing history and mail flows remain in use.
+
+GET /excel/template adds optional **Task Category** after Action, with an active-name dropdown when available. POST /excel/preview and /excel/import accept V9, V5 and legacy workbooks. Blank or missing categories are allowed. Import repeats the project name lookup under the write lock and reports unknown or inactive names by row. No category is created on import. Preview is stateless, so repeat it after master data changes, especially if a name was reused. GET /excel/export writes display names as text and leaves unclassified cells blank.
+
+### Upgrade from V8
+
+1. Stop writes and test restoring a database backup. Retain the current database profile and secrets. Older installations must follow V6–V8 prerequisites, including V7 company mappings. Use the repository's existing migration mode on PostgreSQL and SQL Server. Keep guarded local sync restricted to databases already using that mode.
+2. In the backend directory use Node 22.13+ and run the following on the intended deployment host after testing in isolation.
+
+```sh
+npm ci
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run database -- --preflight
+npm run database
+npm run seeders
+npm start
+```
+
+3. Check menu order, custom permissions, a legacy action with null category, dropdown isolation and one assigned action before enabling traffic. For local development use `npm run dev` after schema setup. Startup never runs migrations.
+4. Migration 1798329600000 creates task_categories and task_category_events, and adds nullable action_tracker_items.task_category_id with a restrictive composite foreign key against category ID and project ID. Existing action and re-task rows need no backfill. V5 JSON preserves omitted versus null proposals. The down migration drops the relationship, category records and category audit events. It does not rewind seed data or JSON history. Resolve pending V9 requests before downgrading. For a complete rollback restore the verified backup with the matching release.
+
+Run `node scripts/test-v7-postgres.js --tracker` with PG_BIN pointing to PostgreSQL binaries, or `node scripts/test-v7-sql.js api` after building with a loopback SQL Server login permitted to create disposable databases. The regular suite uses PGlite and skips the standalone SQL Server fixture.
+
+See [Task Category cURL](docs/task-category-curl.md), [Action Tracker cURL](docs/action-tracker-curl.md), [Postman collection](postman/collection.json) and [V9 verification report](docs/task-category-v9-report.md).

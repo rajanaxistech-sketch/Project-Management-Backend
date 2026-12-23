@@ -41,14 +41,23 @@ try {
   ]);
   started = true;
   run('createdb', ['-h', '127.0.0.1', '-p', port, '-U', 'test', 'pms_v6_test']);
+  run('createdb', ['-h', '127.0.0.1', '-p', port, '-U', 'test', 'pms_v9_test']);
   execFileSync(
     process.execPath,
-    ['--test', 'tests/v7.test.js', 'tests/password-migration.test.js'],
+    [
+      '--test',
+      'tests/action-tracker-db.test.js',
+      ...(process.argv.includes('--tracker')
+        ? []
+        : ['tests/v7.test.js', 'tests/password-migration.test.js']),
+    ],
     {
       windowsHide: true,
       stdio: 'inherit',
       env: {
         ...process.env,
+        V9_PG_SECRET: password,
+        V9_PG_PORT: port,
         V7_PG_PASSWORD: password,
         V7_PG_PORT: port,
         PMS_V6_PG_PORT: port,

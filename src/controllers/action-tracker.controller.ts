@@ -98,7 +98,7 @@ export const read =
       case 'export': {
         const filename =
           kind === 'template'
-            ? 'action-tracker-v5-template.xlsx'
+            ? 'action-tracker-v9-template.xlsx'
             : c.project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-action-tracker.xlsx';
         const data = await excel.download(c, kind === 'export' ? q : undefined);
         res.attachment(filename).send(data);

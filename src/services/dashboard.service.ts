@@ -46,7 +46,9 @@ export function widgets(a: Access) {
         'companyId',
         'projectId',
         ...(module === 'dashboard' ? [] : ['fromDate', 'toDate']),
-        ...(module === 'action_tracker' ? ['employeeId', 'status', 'priority'] : []),
+        ...(module === 'action_tracker'
+          ? ['employeeId', 'status', 'priority', 'taskCategoryId', 'uncategorized']
+          : []),
         ...(key === 'trends' ? ['groupBy'] : []),
         ...(module === 'approvals' ? ['module', 'approvalStatus'] : []),
       ],

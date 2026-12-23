@@ -100,6 +100,7 @@ module.exports = async function projectApi({
     assignedUsers: 1,
     approvals: 0,
     workLogs: 0,
+    taskCategories: 8,
     passwordCategories: 0,
     passwords: 0,
     contentCalendar: 0,
@@ -107,7 +108,7 @@ module.exports = async function projectApi({
     documentFiles: 0,
     documentFolders: 0,
   });
-  assert.equal(usage.totalDependencies, 1);
+  assert.equal(usage.totalDependencies, 9);
   for (const item of [usage, await get(url), ...(await get(root + '?search=Three'))]) {
     assert.ok(item.isInUse && item.canEdit && !item.canDelete && !item.canChangeStatus);
   }
@@ -116,6 +117,10 @@ module.exports = async function projectApi({
   assert.equal((await drop())[0].id, p.id);
   await assign([]);
   assert.deepEqual(await drop(), []);
+  assert.equal((await remove(409)).code, 'PROJECT_IN_USE');
+  // Remove seeded default categories to test pure empty-project deletion race
+  await source.getRepository('TaskCategoryEvent').delete({ projectId: p.id });
+  await source.getRepository('TaskCategory').delete({ projectId: p.id });
   const results = await Promise.all([
     raw('DELETE', url),
     raw('PUT', path + '/projects', { projectIds: [p.id] }),
@@ -148,6 +153,8 @@ module.exports = async function projectApi({
   assert.deepEqual(await get(root + '?search=' + encodeURIComponent(original)), []);
   await api('PATCH', seeded, 200, admin, { name: original });
   const other = (await get(root + '?search=' + prefix))[0];
+  await source.getRepository('TaskCategoryEvent').delete({ projectId: other.id });
+  await source.getRepository('TaskCategory').delete({ projectId: other.id });
   await api('DELETE', root + '/' + other.id, 200, admin);
   await assign([ids[0]]);
 };

@@ -150,6 +150,19 @@ test('Postman covers the approved endpoints and both profiles', () => {
           .includes(cmd),
     );
   }
+  const categoryRoot = '/projects/:id/task-categories';
+  const categoryId = categoryRoot + '/{{taskCategoryId}}';
+  expected.push(
+    'POST ' + categoryRoot,
+    'POST ' + categoryRoot,
+    ...Array(4).fill('GET ' + categoryRoot),
+    'GET ' + categoryRoot + '/dropdown',
+    'GET ' + categoryId,
+    'PATCH ' + categoryId,
+    ...Array(2).fill('PATCH ' + categoryId + '/status'),
+    'GET ' + categoryId + '/usage',
+    ...Array(2).fill('DELETE ' + categoryId),
+  );
   const tracker = paths.filter((p) => p.includes('/action-tracker'));
   const routes = fs.readFileSync('src/routes/action-tracker.routes.ts', 'utf8');
   const curl = fs.readFileSync('docs/action-tracker-curl.md', 'utf8');
@@ -162,6 +175,11 @@ test('Postman covers the approved endpoints and both profiles', () => {
         : path.replace(':requestId', '{{retaskRequestId}}').replace(':id', '{{actionId}}')),
   );
   assert.equal(declared.length, 32);
+  declared.push(
+    'GET /projects/:id/action-tracker/work-summary',
+    'GET /projects/:id/action-tracker/employee-work-summary',
+    'GET /dashboard/action-tracker',
+  );
   assert.deepEqual([...new Set(tracker)].sort(), declared.sort());
   for (const item of legacy.filter((i) => i.request.url.includes('/action-tracker'))) {
     const command = item.request.description.split('\n').find((s) => s.startsWith('curl '));
@@ -172,7 +190,9 @@ test('Postman covers the approved endpoints and both profiles', () => {
       .replace('{{actionId}}', '$ACTION_ID')
       .replace('{{retaskRequestId}}', '$REQUEST_ID');
     assert.ok(
-      command.startsWith('curl --request ' + item.request.method + ' "$TRACKER_URL' + suffix),
+      item.request.url.includes('/dashboard/action-tracker')
+        ? command.startsWith('curl --request GET "$BASE_URL/dashboard/action-tracker?')
+        : command.startsWith('curl --request ' + item.request.method + ' "$TRACKER_URL' + suffix),
     );
   }
   assert.deepEqual(

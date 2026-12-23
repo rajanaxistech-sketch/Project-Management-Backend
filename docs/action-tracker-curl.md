@@ -307,28 +307,28 @@ curl --request GET "$TRACKER_URL?hasPendingRetask=true" --header "Authorization:
 
 ## Excel Management
 
-### Download V5 Template
+### Download V9 Template
 
 ```bash
-curl --request GET "$TRACKER_URL/excel/template" --header "Authorization: Bearer $ADMIN_TOKEN" --output action-tracker-v5.xlsx
+curl --request GET "$TRACKER_URL/excel/template" --header "Authorization: Bearer $ADMIN_TOKEN" --output action-tracker-v9.xlsx
 ```
 
 ### Preview Excel
 
 ```bash
-curl --request POST "$TRACKER_URL/excel/preview" --header "Authorization: Bearer $ADMIN_TOKEN" --form "file=@./action-tracker-v5.xlsx"
+curl --request POST "$TRACKER_URL/excel/preview" --header "Authorization: Bearer $ADMIN_TOKEN" --form "file=@./action-tracker-v9.xlsx"
 ```
 
 ### Import All Records
 
 ```bash
-curl --request POST "$TRACKER_URL/excel/import" --header "Authorization: Bearer $ADMIN_TOKEN" --form "file=@./action-tracker-v5.xlsx" --form "importMode=ALL_OR_NOTHING"
+curl --request POST "$TRACKER_URL/excel/import" --header "Authorization: Bearer $ADMIN_TOKEN" --form "file=@./action-tracker-v9.xlsx" --form "importMode=ALL_OR_NOTHING"
 ```
 
 ### Import Valid Records
 
 ```bash
-curl --request POST "$TRACKER_URL/excel/import" --header "Authorization: Bearer $ADMIN_TOKEN" --form "file=@./action-tracker-v5.xlsx" --form "importMode=VALID_ONLY"
+curl --request POST "$TRACKER_URL/excel/import" --header "Authorization: Bearer $ADMIN_TOKEN" --form "file=@./action-tracker-v9.xlsx" --form "importMode=VALID_ONLY"
 ```
 
 ### Export Excel
@@ -356,3 +356,177 @@ curl --request PATCH "$TRACKER_URL/bulk/status" --header "Authorization: Bearer 
 ```bash
 curl --request DELETE "$TRACKER_URL/bulk/delete" --header "Authorization: Bearer $ADMIN_TOKEN" --header 'Content-Type: application/json' --data '{"ids": ["'"$ACTION_ID"'"]}'
 ```
+
+## V9 optional task category
+
+Use the variables at the top and set CATEGORY_ID to an active category UUID from the same project. Run each example separately. For a re-task use an assigned action submitted by the client and choose a different category or remove the current one. Set REQUEST_ID from the response. Select only one decision. Fill in actions.xlsx before preview and import.
+
+~~~bash
+CATEGORY_ID="<category UUID>"
+~~~
+
+Example response excerpts
+
+~~~json
+{"success":true,"data":{"taskCategoryId":null,"taskCategory":null}}
+{"success":true,"data":{"taskCategoryId":"<UUID>","taskCategory":{"id":"<UUID>","name":"Graphic Design","isActive":true}}}
+{"success":true,"data":{"categorySummary":[{"taskCategoryId":null,"categoryName":"Uncategorized","totalActions":2,"completedActions":1,"pendingActions":1,"overdueActions":0}]}}
+~~~
+
+A malformed ID or conflicting filters return 400. Direct client edits after assignment return 403 RETASK_APPROVAL_REQUIRED. An unavailable category returns 404. Inactive selections and invalidated proposals return 409. Import errors return 422 with row-level errors in data.errors.
+
+### Create with category
+
+~~~bash
+curl --request POST "$TRACKER_URL" -H "Authorization: Bearer $CLIENT_TOKEN" -H "Content-Type: application/json" --data "{\"action\":\"Prepare visuals\",\"taskCategoryId\":\"$CATEGORY_ID\"}"
+~~~
+
+### Create without category
+
+~~~bash
+curl --request POST "$TRACKER_URL" -H "Authorization: Bearer $CLIENT_TOKEN" -H "Content-Type: application/json" --data "{\"action\":\"Review copy\"}"
+~~~
+
+### Update category
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/$ACTION_ID" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"taskCategoryId\":\"$CATEGORY_ID\"}"
+~~~
+
+### Remove category
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/$ACTION_ID" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"taskCategoryId\":null}"
+~~~
+
+### Action details
+
+~~~bash
+curl --request GET "$TRACKER_URL/$ACTION_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Action listing
+
+~~~bash
+curl --request GET "$TRACKER_URL" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Filter by category
+
+~~~bash
+curl --request GET "$TRACKER_URL?taskCategoryId=$CATEGORY_ID&priority=HIGH" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Filter uncategorized
+
+~~~bash
+curl --request GET "$TRACKER_URL?uncategorized=true" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Assign with category
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/$ACTION_ID/assign" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"assignedTo\":\"$EMPLOYEE_ID\",\"estimatedHours\":2,\"dueDate\":\"2099-01-01\",\"priority\":\"HIGH\",\"taskCategoryId\":\"$CATEGORY_ID\"}"
+~~~
+
+### Reassign with category
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/$ACTION_ID/assign" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"assignedTo\":\"$SECOND_EMPLOYEE_ID\",\"estimatedHours\":2,\"dueDate\":\"2099-01-01\",\"priority\":\"HIGH\",\"taskCategoryId\":\"$CATEGORY_ID\"}"
+~~~
+
+### Bulk assign
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/bulk/assign" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"assignments\":[{\"actionId\":\"$ACTION_ID\",\"assignedTo\":\"$EMPLOYEE_ID\",\"estimatedHours\":2,\"dueDate\":\"2099-01-01\",\"priority\":\"HIGH\",\"taskCategoryId\":\"$CATEGORY_ID\"}]}"
+~~~
+
+### Bulk remove during assignment
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/bulk/assign" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"assignments\":[{\"actionId\":\"$ACTION_ID\",\"assignedTo\":\"$EMPLOYEE_ID\",\"estimatedHours\":2,\"dueDate\":\"2099-01-01\",\"priority\":\"HIGH\",\"taskCategoryId\":null}]}"
+~~~
+
+### Request category change
+
+~~~bash
+curl --request POST "$TRACKER_URL/$ACTION_ID/retask-requests" -H "Authorization: Bearer $CLIENT_TOKEN" -H "Content-Type: application/json" --data "{\"requestReason\":\"Adjust classification\",\"proposedChanges\":{\"taskCategoryId\":\"$CATEGORY_ID\"}}"
+~~~
+
+### Request category removal
+
+~~~bash
+curl --request POST "$TRACKER_URL/$ACTION_ID/retask-requests" -H "Authorization: Bearer $CLIENT_TOKEN" -H "Content-Type: application/json" --data "{\"requestReason\":\"Adjust classification\",\"proposedChanges\":{\"taskCategoryId\":null}}"
+~~~
+
+### Re-task details
+
+~~~bash
+curl --request GET "$TRACKER_URL/retask-requests/$REQUEST_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Re-task approve
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/retask-requests/$REQUEST_ID/approve" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{}"
+~~~
+
+### Re-task reject
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/retask-requests/$REQUEST_ID/reject" -H "Authorization: Bearer $ADMIN_TOKEN" -H "Content-Type: application/json" --data "{\"reviewRemarks\":\"Keep original\"}"
+~~~
+
+### Re-task withdraw
+
+~~~bash
+curl --request PATCH "$TRACKER_URL/retask-requests/$REQUEST_ID/withdraw" -H "Authorization: Bearer $CLIENT_TOKEN" -H "Content-Type: application/json" --data "{}"
+~~~
+
+### Category summary
+
+~~~bash
+curl --request GET "$TRACKER_URL/summary?taskCategoryId=$CATEGORY_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Dashboard category filter
+
+~~~bash
+curl --request GET "$BASE_URL/dashboard/action-tracker?projectId=$PROJECT_ID&taskCategoryId=$CATEGORY_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### work-summary
+
+~~~bash
+curl --request GET "$TRACKER_URL/work-summary?taskCategoryId=$CATEGORY_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### employee-work-summary
+
+~~~bash
+curl --request GET "$TRACKER_URL/employee-work-summary?taskCategoryId=$CATEGORY_ID" -H "Authorization: Bearer $ADMIN_TOKEN"
+~~~
+
+### Excel template
+
+~~~bash
+curl --request GET "$TRACKER_URL/excel/template" -H "Authorization: Bearer $ADMIN_TOKEN" -o actions.xlsx
+~~~
+
+### Excel preview
+
+~~~bash
+curl --request POST "$TRACKER_URL/excel/preview" -H "Authorization: Bearer $ADMIN_TOKEN" -F "file=@actions.xlsx" -F "importMode=ALL_OR_NOTHING"
+~~~
+
+### Excel import
+
+~~~bash
+curl --request POST "$TRACKER_URL/excel/import" -H "Authorization: Bearer $ADMIN_TOKEN" -F "file=@actions.xlsx" -F "importMode=ALL_OR_NOTHING"
+~~~
+
+### Excel export
+
+~~~bash
+curl --request GET "$TRACKER_URL/excel/export?taskCategoryId=$CATEGORY_ID" -H "Authorization: Bearer $ADMIN_TOKEN" -o export.xlsx
+~~~

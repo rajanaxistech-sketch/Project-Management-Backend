@@ -8,7 +8,7 @@ import { Access } from '../interfaces/access.interface';
 import { ApiError } from '../utils/api-error';
 import { adminWrite, deny } from './access.service';
 import { project } from './project-access.service';
-import { context, records, scope } from '../repositories/action-tracker.repository';
+import { context, records, scope, requests } from '../repositories/action-tracker.repository';
 import { mutate } from './action-tracker.service';
 import { request } from '../validators/action-tracker.validator';
 import { uuid } from '../validators/common.validator';
@@ -93,6 +93,11 @@ export async function detail(m: EntityManager, a: Access, id: string) {
     .andWhere('v.id=:id', { id })
     .getRawOne();
   if (!row) throw missing();
+  if (row.module === 'ACTION_RETASK') {
+    const c = context(await project(a, row.projectId), a);
+    const [request] = (await requests(m, c, { page: 1, limit: 1 }, id)).rows;
+    return { ...row, retask: request };
+  }
   return row;
 }
 async function version(m: EntityManager, a: Access, projectId: string, module: Module, id: string) {

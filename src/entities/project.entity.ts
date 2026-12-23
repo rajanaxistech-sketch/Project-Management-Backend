@@ -1,7 +1,9 @@
+import type { TaskCategory } from './task-category.entity';
+import { OneToMany } from 'typeorm';
 import { Company } from './company.entity';
 import { Entity, Column, Index, ManyToOne, JoinColumn, Check } from 'typeorm';
 import { Managed } from './base.entity';
-import { sqlServer, uuid } from '../database/dialect';
+import { sqlServer, timestamp, uuid } from '../database/dialect';
 import type { User } from './user.entity';
 
 @(sqlServer
@@ -17,6 +19,7 @@ import type { User } from './user.entity';
     : "name = btrim(name) AND name NOT LIKE '%  %'",
 )
 export class Project extends Managed {
+  @OneToMany('TaskCategory', 'project') taskCategories?: TaskCategory[];
   @Index() @Column({ type: uuid, name: 'company_id', nullable: false }) companyId!: string;
   @ManyToOne(() => Company, { nullable: false })
   @JoinColumn({ name: 'company_id' })
@@ -32,4 +35,6 @@ export class Project extends Managed {
   @ManyToOne('User', { nullable: true })
   @JoinColumn({ name: 'deleted_by', foreignKeyConstraintName: 'project_deleter' })
   deleter?: User;
+  @Column({ name: 'task_categories_seeded_at', type: timestamp, nullable: true })
+  taskCategoriesSeededAt?: Date | null;
 }

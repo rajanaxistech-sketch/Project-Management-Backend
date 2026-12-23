@@ -7,6 +7,7 @@ const headers = {
   flag: 'Flag',
   referenceNo: 'Ref',
   action: 'Action',
+  taskCategory: 'Task Category',
   businessUnit: 'Project',
   owner: 'Assigned To',
   estimatedHours: 'Estimated Hours',
@@ -22,6 +23,7 @@ type Key = keyof typeof legacy;
 const keys = Object.keys(legacy) as Key[];
 const header = (s: string) => normalize(s).replace(/\s*\/\s*/g, '/');
 const HEADER_ALIASES: Record<Key, string[]> = {
+  taskCategory: ['category', 'task category name'],
   estimatedHours: [],
   driveLink: [],
   createdBy: [],
@@ -95,7 +97,7 @@ function detect(sheets: Worksheet[]) {
   }
   throw new ApiError(
     400,
-    'Use the V5 or legacy Action Tracker headers in rows 1-20.',
+    'Use the V9, V5 or legacy Action Tracker headers in rows 1-20.',
     'EXCEL_HEADERS_MISSING',
   );
 }
@@ -177,12 +179,18 @@ export async function parse(buffer: Buffer, filename = '') {
         : undefined,
       dueDate: values.has('dueDate') ? date(values.get('dueDate'), system) : undefined,
     };
-    rows.push({ rowNumber, invalid, input, owner: str('owner') });
+    rows.push({
+      rowNumber,
+      invalid,
+      input,
+      taskCategory: str('taskCategory'),
+      owner: str('owner'),
+    });
     if (rows.length > 1000)
       throw new ApiError(422, 'Maximum 1000 actions.', 'EXCEL_ROW_LIMIT_EXCEEDED');
   }
   return {
-    templateVersion: columns.has('person') ? 'LEGACY' : 'V5',
+    templateVersion: columns.has('taskCategory') ? 'V9' : columns.has('person') ? 'LEGACY' : 'V5',
     trackerName,
     trackerOwner,
     skippedExampleRows,
@@ -191,6 +199,7 @@ export async function parse(buffer: Buffer, filename = '') {
 }
 export type Parsed = Awaited<ReturnType<typeof parse>>;
 type ExportRow = {
+  taskCategory?: { name: string } | null;
   flag: string | null;
   referenceNo: string;
   action: string;
@@ -206,24 +215,29 @@ type ExportRow = {
   dateRaised: string;
   latestUpdate: string | null;
 };
-export async function workbook(project: string, owners: string[], rows?: ExportRow[]) {
+export async function workbook(
+  project: string,
+  owners: string[],
+  rows?: ExportRow[],
+  categories: string[] = [],
+) {
   if (rows && rows.length > 1000)
     throw new ApiError(422, 'Filter to 1000 actions or fewer.', 'EXCEL_ROW_LIMIT_EXCEEDED');
   const book = new Workbook();
   const sheet = book.addWorksheet('Action Tracker', {
     views: [{ state: 'frozen', ySplit: 6, xSplit: 2 }],
   });
-  sheet.columns = [16, 17, 50, 26, 26, 30, 18, 17, 23, 46, 18, 48, 40, 28].map((width) => ({
+  sheet.columns = [16, 17, 50, 30, 26, 26, 30, 18, 17, 23, 46, 18, 48, 40, 28].map((width) => ({
     width,
   }));
-  sheet.mergeCells('A1:N1');
+  sheet.mergeCells('A1:O1');
   sheet.getCell('A1').value = 'ACTION TRACKER';
   sheet.getRow(1).height = 32;
-  sheet.mergeCells('A2:N2');
+  sheet.mergeCells('A2:O2');
   sheet.getCell('A2').value = project;
-  sheet.mergeCells('A3:N3');
+  sheet.mergeCells('A3:O3');
   sheet.getCell('A3').value =
-    'Enter actions below row 6. Assignment requires hours, priority and due date. Leave Ref blank for automatic numbering.';
+    'Enter actions below row 6. Assignment requires hours, priority and due date. Leave Ref blank for automatic numbering. Task Category is optional.';
   sheet.getRow(6).values = [...Object.values(headers), 'Drive Link', 'Created By'];
   const fill = (argb: string) => ({
     type: 'pattern' as const,
@@ -239,14 +253,20 @@ export async function workbook(project: string, owners: string[], rows?: ExportR
     });
   }
   const last = 6 + (rows ? Math.max(1, rows.length) : 1000);
-  sheet.autoFilter = 'A6:N' + last;
+  sheet.autoFilter = 'A6:O' + last;
   const labels = (list: typeof priorities) => '"' + list.map((x) => x.label).join(',') + '"';
-  const lists: Record<number, string> = { 8: labels(priorities), 9: labels(statuses) };
+  const lists: Record<number, string> = { 9: labels(priorities), 10: labels(statuses) };
+  if (categories.length) {
+    const lookup = book.addWorksheet('Categories', { state: 'veryHidden' });
+    categories.forEach((name) => lookup.addRow([name]));
+    book.definedNames.add('Categories!$A$1:$A$' + categories.length, 'TaskCategories');
+    lists[4] = 'TaskCategories';
+  }
   if (owners.length && owners.length <= 1000) {
     const lookup = book.addWorksheet('Owners', { state: 'veryHidden' });
     owners.forEach((name) => lookup.addRow([name]));
     book.definedNames.add('Owners!$A$1:$A$' + owners.length, 'EligibleOwners');
-    lists[5] = 'EligibleOwners';
+    lists[6] = 'EligibleOwners';
   }
   const label = (list: typeof priorities, v: string) => list.find((x) => x.value === v)!.label;
   for (let i = 7; i <= last; i++) {
@@ -258,6 +278,7 @@ export async function workbook(project: string, owners: string[], rows?: ExportR
         x.flag,
         x.referenceNo,
         x.action,
+        x.taskCategory?.name ?? null,
         x.businessUnit,
         x.owner,
         x.estimatedHours,
@@ -270,12 +291,12 @@ export async function workbook(project: string, owners: string[], rows?: ExportR
         x.driveLink,
         x.createdBy.name,
       ];
-    for (let j = 1; j <= 14; j++) {
+    for (let j = 1; j <= 15; j++) {
       const cell = row.getCell(j);
       cell.fill = fill(x?.flag === 'OVERDUE' ? 'FFFFDAD6' : j === 1 ? 'FFE8EFF5' : 'FFFFF7D6');
       cell.alignment = { vertical: 'top', wrapText: true };
-      if (j === 6) cell.numFmt = '0.00';
-      if (j === 7 || j === 11) cell.numFmt = 'dd mmm yyyy';
+      if (j === 7) cell.numFmt = '0.00';
+      if (j === 8 || j === 12) cell.numFmt = 'dd mmm yyyy';
       if (lists[j])
         cell.dataValidation = {
           type: 'list',
@@ -287,12 +308,12 @@ export async function workbook(project: string, owners: string[], rows?: ExportR
     }
   }
   sheet.addConditionalFormatting({
-    ref: 'A7:N' + last,
+    ref: 'A7:O' + last,
     rules: [
       {
         type: 'expression',
         priority: 1,
-        formulae: ['AND(ISNUMBER($G7),$G7<TODAY(),$I7<>"Completed",$I7<>"Cancelled")'],
+        formulae: ['AND(ISNUMBER($H7),$H7<TODAY(),$J7<>"Completed",$J7<>"Cancelled")'],
         style: { fill: fill('FFFFDAD6') },
       },
     ],

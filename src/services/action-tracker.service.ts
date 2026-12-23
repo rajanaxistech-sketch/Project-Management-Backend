@@ -16,7 +16,11 @@ import * as v from '../validators/action-tracker.validator';
 type Context = repo.Context;
 async function requireOwner(m: EntityManager, c: Context, id: string, tracker = false) {
   if (tracker && id === c.user) return;
-  if ((await repo.owners(m, c.project.id)).some((u) => u.id === id)) return;
+  if ((await repo.owners(m, c.project.id)).some((u) => u.id === id)) {
+    if (!tracker && (await m.existsBy(User, { id, role: { seedKey: 'client' } })))
+      throw new ApiError(400, 'Choose an eligible employee.', 'ASSIGNEE_NOT_ELIGIBLE');
+    return;
+  }
   if (tracker)
     throw new ApiError(
       400,
@@ -49,6 +53,9 @@ export async function insert(m: EntityManager, c: Context, inputs: v.Input[], so
   if (!m.queryRunner?.isTransactionActive)
     throw Error('Reference allocation requires a project write transaction.');
   const projectId = c.project.id;
+  const ids = [...new Set(inputs.flatMap((x) => (x.taskCategoryId ? [x.taskCategoryId] : [])))];
+  const categories = await repo.categoryMap(m, projectId, ids);
+  for (const id of ids) requireCategory(categories.get(id));
   const reserved = new Set(inputs.map((i) => i.referenceNo).filter(Boolean));
   const missing = inputs.length - reserved.size;
   const available: string[] = [];
@@ -101,6 +108,9 @@ export async function insert(m: EntityManager, c: Context, inputs: v.Input[], so
     });
     return [
       ...(inputs[i].notes ? [{ ...event('UPDATE_ADDED'), noteVisibility: 'INTERNAL' }] : []),
+      ...(r.taskCategoryId
+        ? [event('ACTION_CATEGORY_ASSIGNED', { taskCategory: categories.get(r.taskCategoryId) })]
+        : []),
       event(source === Source.EXCEL ? 'ACTION_IMPORTED' : 'ACTION_CREATED'),
       ...(r.ownerId
         ? [
@@ -121,6 +131,15 @@ export async function insert(m: EntityManager, c: Context, inputs: v.Input[], so
 function reject(code: string, message: string, status = 400): never {
   throw new ApiError(status, message, code);
 }
+function requireCategory(category: { isActive: boolean } | undefined, approval = false) {
+  if (!category)
+    reject(
+      'TASK_CATEGORY_NOT_FOUND',
+      'Task category is unavailable in this project.',
+      approval ? 409 : 404,
+    );
+  if (!category.isActive) reject('TASK_CATEGORY_INACTIVE', 'Choose an active task category.', 409);
+}
 function validateFields(
   a: {
     dueDate?: string | null;
@@ -140,8 +159,18 @@ function validateFields(
   }
 }
 export async function create(m: EntityManager, c: Context, input: z.infer<typeof v.createSchema>) {
-  if (!c.manager && ((input.assignedTo && input.assignedTo !== c.user) || (input.estimatedHours !== undefined && input.assignedTo !== c.user)))
-    reject('ACTION_ASSIGNMENT_RESTRICTED', 'Only managers can assign work to other employees.', 403);
+  if (c.client && (input.assignedTo || input.estimatedHours !== undefined))
+    reject('ACTION_ASSIGNMENT_RESTRICTED', 'Clients cannot assign actions.', 403);
+  if (
+    !c.manager &&
+    ((input.assignedTo && input.assignedTo !== c.user) ||
+      (input.estimatedHours !== undefined && input.assignedTo !== c.user))
+  )
+    reject(
+      'ACTION_ASSIGNMENT_RESTRICTED',
+      'Only managers can assign work to other employees.',
+      403,
+    );
   const row = {
     ...input,
     dateRaised: c.day,
@@ -180,7 +209,7 @@ export type Operation =
   | 'update';
 function snapshot(a: Item) {
   const { action, priority, dueDate, whyItMatters, driveLink } = a;
-  return { action, priority, dueDate, whyItMatters, driveLink };
+  return { action, priority, dueDate, whyItMatters, driveLink, taskCategoryId: a.taskCategoryId };
 }
 export async function mutate(
   m: EntityManager,
@@ -223,7 +252,13 @@ export async function mutate(
     if (result.affected) await event('RETASK_REJECTED', { reason });
   };
   const previous = repo.previouslyAssigned(a);
-  if (!c.manager) {
+  if (c.client && kind === 'edit' && previous)
+    reject('RETASK_APPROVAL_REQUIRED', 'Request a change to assigned work.', 403);
+  if (c.client && (bulk || !['edit', 'delete', 'request', 'withdraw', 'update'].includes(kind)))
+    reject('ACTION_EDIT_RESTRICTED', 'Client action restricted.', 403);
+  if (!c.manager && !c.client && kind === 'edit' && a.createdBy !== user)
+    reject('ACTION_EDIT_RESTRICTED', 'Only the creator can edit this action.', 403);
+  if (!c.manager && !(c.client && (kind === 'request' || kind === 'withdraw'))) {
     if (bulk) reject('ACTION_EDIT_RESTRICTED', 'Bulk management requires manager access.', 403);
     if (kind === 'delete' && previous)
       reject(
@@ -240,6 +275,23 @@ export async function mutate(
     await event('ACTION_DELETED');
     return { deletedCount: 1 };
   }
+  const requested = (request?.proposedChanges as { taskCategoryId?: string | null } | undefined)
+    ?.taskCategoryId;
+  const target = request
+    ? requested
+    : kind === 'request'
+      ? input.proposedChanges?.taskCategoryId
+      : input.taskCategoryId;
+  const changing = target !== undefined && target !== a.taskCategoryId;
+  const ids =
+    changing || kind === 'request'
+      ? [a.taskCategoryId, target].filter((id): id is string => !!id)
+      : [];
+  const categories = await repo.categoryMap(m, projectId, ids);
+  const before = { taskCategory: categories.get(a.taskCategoryId ?? '') ?? null };
+  const after = { taskCategory: categories.get(target ?? '') ?? null };
+  if (changing && target && kind !== 'reject' && kind !== 'withdraw')
+    requireCategory(categories.get(target), kind === 'approve');
   if (kind === 'request') {
     if (!c.client)
       reject('ACTION_EDIT_RESTRICTED', 'Only the submitting client may request changes.', 403);
@@ -247,7 +299,7 @@ export async function mutate(
       reject('ACTION_NOT_ASSIGNED', 'An assigned, non-cancelled action is required.', 409);
     if (await m.existsBy(Retask, { actionId, status: 'PENDING' }))
       reject('RETASK_ALREADY_PENDING', 'A request is already pending.', 409);
-    const originalData = snapshot(a);
+    const originalData = { ...snapshot(a), ...before };
     const proposedChanges = Object.fromEntries(
       Object.entries(input.proposedChanges!).filter(
         ([k, val]) => originalData[k as keyof typeof originalData] !== val,
@@ -267,7 +319,11 @@ export async function mutate(
       proposedChanges,
       actionVersion: a.version,
     });
-    await event('RETASK_REQUESTED', { requestId: saved.id });
+    await event(
+      'RETASK_REQUESTED',
+      { requestId: saved.id, ...(changing ? after : {}) },
+      changing ? before : undefined,
+    );
     return saved;
   }
   let patch = input;
@@ -294,7 +350,11 @@ export async function mutate(
         ? { withdrawnAt: now }
         : { reviewedBy: user, reviewedAt: now, reviewRemarks: input.reviewRemarks ?? null }),
     });
-    await event('RETASK_' + status, { requestId: id });
+    await event(
+      'RETASK_' + status,
+      { requestId: id, ...(requested !== undefined ? after : {}) },
+      requested !== undefined ? before : undefined,
+    );
     if (kind !== 'approve') return m.findOneByOrFail(Retask, { id });
   }
   const { assignedTo, notes, visibility, reason, status, reopen, reviewRemarks, ...fields } = patch;
@@ -362,6 +422,16 @@ export async function mutate(
     ] as const)
       if (a[key] !== result[key])
         await event(name, { [key]: result[key], reason }, { [key]: a[key] });
+    if (changing)
+      await event(
+        !target
+          ? 'ACTION_CATEGORY_REMOVED'
+          : a.taskCategoryId
+            ? 'ACTION_CATEGORY_CHANGED'
+            : 'ACTION_CATEGORY_ASSIGNED',
+        { ...after, ...(request ? { requestId: id } : {}) },
+        before,
+      );
     if (kind === 'edit' || kind === 'approve')
       await event('ACTION_UPDATED', snapshot(result), snapshot(a));
     if (change.estimatedHours === 0) change.estimatedHours = null;

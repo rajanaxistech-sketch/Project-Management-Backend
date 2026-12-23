@@ -65,7 +65,7 @@ test('Tracker reads only first matching visible sheet, reordered columns and exa
   assert.equal(input.notes, row[7]);
   assert.equal(input.businessUnit, 'Project');
 });
-test('Template is blank and has fourteen V5 columns', async () => {
+test('Template is blank and has fifteen V9 columns', async () => {
   const bytes = await workbook('Tracker', []);
   assert.deepEqual((await parse(bytes)).rows, []);
   const book = new Workbook();
@@ -74,6 +74,7 @@ test('Template is blank and has fourteen V5 columns', async () => {
     'Flag',
     'Ref',
     'Action',
+    'Task Category',
     'Project',
     'Assigned To',
     'Estimated Hours',

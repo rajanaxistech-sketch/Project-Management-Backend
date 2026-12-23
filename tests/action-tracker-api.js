@@ -226,11 +226,12 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
   const book = new Workbook();
   await book.xlsx.load(await download('template'));
   const sheet = book.worksheets[0];
-  assert.equal(sheet.getRow(6).cellCount, 14);
+  assert.equal(sheet.getRow(6).cellCount, 15);
   sheet.getRow(7).values = [
     '',
     'REF-A',
     'Imported',
+    '',
     '',
     'Dev',
     1.25,
@@ -242,7 +243,7 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
     'Initial',
   ];
   sheet.getRow(8).values = ['', '', 'Blank'];
-  sheet.getRow(9).values = ['', '', 'Missing hours', '', 'Dev'];
+  sheet.getRow(9).values = ['', '', 'Missing hours', '', '', 'Dev'];
   const bytes = await book.xlsx.writeBuffer();
   const upload = (route, n, mode = 'ALL_OR_NOTHING') => {
     const form = new FormData();
@@ -257,7 +258,7 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
   assert.equal((await upload('preview', 200)).duplicateRows, 2);
   const out = new Workbook();
   await out.xlsx.load(await download('export?isAssigned=true'));
-  assert.equal(out.worksheets[0].getCell('L7').value, 'Initial');
+  assert.equal(out.worksheets[0].getCell('M7').value, 'Initial');
   assert.equal((await get('?isAssigned=false')).length, 1);
   const legacyBook = new Workbook();
   const legacySheet = legacyBook.addWorksheet('Old');
@@ -331,6 +332,24 @@ module.exports = async function trackerApi({ source, base, admin, password }) {
       [200, 409],
     );
   }
+  await require('./task-category-api')({
+    http,
+    base,
+    m,
+    pid,
+    other,
+    A,
+    C,
+    E,
+    alt,
+    assignment,
+    get,
+    post,
+    patch,
+    del,
+    download,
+    native: source.options.type === 'mssql' || !!process.env.V9_PG_PORT,
+  });
   await m.delete('UserProject', { projectId: pid, userId: dev.id });
   await get('', E, 403);
 };

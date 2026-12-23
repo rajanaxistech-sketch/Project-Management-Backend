@@ -9425,6 +9425,605 @@
           ]
         },
         {
+          "name": "Task Category",
+          "item": [
+            {
+              "name": "Create Task Category",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Graphic Design\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Create Task Category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X POST \"$BASE_URL/projects/$PROJECT_ID/task-categories\" -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"name\\\":\\\"Graphic Design\\\"}\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                      "pm.collectionVariables.set(\"taskCategoryId\",pm.response.json().data.id);"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 201,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\",\n    \"name\": \"Graphic Design\",\n    \"isActive\": true\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get Task Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories?page=1&limit=20&sortBy=name&sortOrder=ASC",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Get Task Categories. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories?page=1&limit=20&sortBy=name&sortOrder=ASC\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Search Task Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories?search=design",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Search Task Categories. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories?search=design\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Filter Active Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories?isActive=true",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Filter Active Categories. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories?isActive=true\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Filter Inactive Categories",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories?isActive=false",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Filter Inactive Categories. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories?isActive=false\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": false\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get Category Dropdown",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/dropdown?search=graphic",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Get Category Dropdown. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories/dropdown?search=graphic\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\"\n    }\n  ]\n}"
+                }
+              ]
+            },
+            {
+              "name": "Get Category Details",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Get Category Details. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\",\n    \"name\": \"Graphic Design\",\n    \"isActive\": true\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Update Category",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Visual Design\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Update Category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X PATCH \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID\" -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"name\\\":\\\"Visual Design\\\"}\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\",\n    \"name\": \"Visual Design\",\n    \"isActive\": true\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Activate Category",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}/status",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": true\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Activate Category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X PATCH \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID/status\" -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"isActive\\\":true}\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\",\n    \"name\": \"Graphic Design\",\n    \"isActive\": true\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Deactivate Category",
+              "request": {
+                "method": "PATCH",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}/status",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"isActive\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Deactivate Category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X PATCH \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID/status\" -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"isActive\\\":false}\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\",\n    \"name\": \"Graphic Design\",\n    \"isActive\": false\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Check Category Usage",
+              "request": {
+                "method": "GET",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}/usage",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Check Category Usage. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X GET \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID/usage\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\",\n    \"name\": \"Graphic Design\",\n    \"isActive\": true,\n    \"canDelete\": false,\n    \"isInUse\": true,\n    \"actionCount\": 1,\n    \"pendingRequestCount\": 0\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Delete Category",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Delete Category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X DELETE \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 200,
+                  "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{taskCategoryId}}\"\n  }\n}"
+                }
+              ]
+            },
+            {
+              "name": "Duplicate Category Validation",
+              "request": {
+                "method": "POST",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"graphic   design\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                },
+                "description": "Duplicate Category Validation. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X POST \"$BASE_URL/projects/$PROJECT_ID/task-categories\" -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"name\\\":\\\"graphic   design\\\"}\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"TASK_CATEGORY_ALREADY_EXISTS\"\n}"
+                }
+              ]
+            },
+            {
+              "name": "Used Category Delete Validation",
+              "request": {
+                "method": "DELETE",
+                "url": "{{baseUrl}}/projects/{{projectId}}/task-categories/{{taskCategoryId}}",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{accessToken}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Used Category Delete Validation. Run individually with matching workspace and test records.\n\n~~~bash\ncurl -X DELETE \"$BASE_URL/projects/$PROJECT_ID/task-categories/$CATEGORY_ID\" -H \"Authorization: Bearer $TOKEN\"\n~~~"
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(409));",
+                      "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(false));"
+                    ]
+                  }
+                }
+              ],
+              "response": [
+                {
+                  "name": "Example (selected fields)",
+                  "code": 409,
+                  "body": "{\n  \"success\": false,\n  \"code\": \"TASK_CATEGORY_IN_USE\"\n}"
+                }
+              ]
+            }
+          ]
+        },
+        {
           "name": "Action Tracker V5",
           "item": [
             {
@@ -12303,7 +12902,7 @@
               "name": "Excel Management",
               "item": [
                 {
-                  "name": "Download V5 Template",
+                  "name": "Download V9 Template",
                   "request": {
                     "method": "GET",
                     "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/template",
@@ -12317,7 +12916,7 @@
                         }
                       ]
                     },
-                    "description": "Download V5 Template. Uses superAdminToken.\n```bash\ncurl --request GET \"$TRACKER_URL/excel/template\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --output action-tracker-v5.xlsx\n```\n"
+                    "description": "Download V9 Template. Uses superAdminToken.\n```bash\ncurl --request GET \"$TRACKER_URL/excel/template\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --output action-tracker-v9.xlsx\n```\n"
                   },
                   "response": [
                     {
@@ -12370,7 +12969,7 @@
                         }
                       ]
                     },
-                    "description": "Preview Excel. Uses superAdminToken.\n```bash\ncurl --request POST \"$TRACKER_URL/excel/preview\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./action-tracker-v5.xlsx\"\n```\n"
+                    "description": "Preview Excel. Uses superAdminToken.\n```bash\ncurl --request POST \"$TRACKER_URL/excel/preview\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./action-tracker-v9.xlsx\"\n```\n"
                   },
                   "response": [
                     {
@@ -12441,7 +13040,7 @@
                         }
                       ]
                     },
-                    "description": "Import All Records. Uses superAdminToken.\n```bash\ncurl --request POST \"$TRACKER_URL/excel/import\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./action-tracker-v5.xlsx\" --form \"importMode=ALL_OR_NOTHING\"\n```\n"
+                    "description": "Import All Records. Uses superAdminToken.\n```bash\ncurl --request POST \"$TRACKER_URL/excel/import\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./action-tracker-v9.xlsx\" --form \"importMode=ALL_OR_NOTHING\"\n```\n"
                   },
                   "response": [
                     {
@@ -12512,7 +13111,7 @@
                         }
                       ]
                     },
-                    "description": "Import Valid Records. Uses superAdminToken.\n```bash\ncurl --request POST \"$TRACKER_URL/excel/import\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./action-tracker-v5.xlsx\" --form \"importMode=VALID_ONLY\"\n```\n"
+                    "description": "Import Valid Records. Uses superAdminToken.\n```bash\ncurl --request POST \"$TRACKER_URL/excel/import\" --header \"Authorization: Bearer $ADMIN_TOKEN\" --form \"file=@./action-tracker-v9.xlsx\" --form \"importMode=VALID_ONLY\"\n```\n"
                   },
                   "response": [
                     {
@@ -13155,6 +13754,1212 @@
                         }
                       ],
                       "body": "{\n  \"success\": false,\n  \"message\": \"Validation failed\"\n}"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "Task Category V9",
+              "item": [
+                {
+                  "name": "Create with category",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{clientToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"Prepare visuals\",\n  \"taskCategoryId\": \"{{taskCategoryId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Create with category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request POST \"$TRACKER_URL\" -H \"Authorization: Bearer $CLIENT_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"action\\\":\\\"Prepare visuals\\\",\\\"taskCategoryId\\\":\\\"$CATEGORY_ID\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "pm.collectionVariables.set(\"actionId\",pm.response.json().data.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 201,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": \"{{taskCategoryId}}\",\n    \"taskCategory\": {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Create without category",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{clientToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"action\": \"Review copy\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Create without category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request POST \"$TRACKER_URL\" -H \"Authorization: Bearer $CLIENT_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"action\\\":\\\"Review copy\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "pm.collectionVariables.set(\"actionId\",pm.response.json().data.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 201,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": null,\n    \"taskCategory\": null\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Update category",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"taskCategoryId\": \"{{taskCategoryId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Update category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/$ACTION_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"taskCategoryId\\\":\\\"$CATEGORY_ID\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": \"{{taskCategoryId}}\",\n    \"taskCategory\": {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Remove category",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"taskCategoryId\": null\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Remove category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/$ACTION_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"taskCategoryId\\\":null}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": null,\n    \"taskCategory\": null\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Action details",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Action details. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/$ACTION_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": \"{{taskCategoryId}}\",\n    \"taskCategory\": {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Action listing",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Action listing. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{actionId}}\",\n      \"taskCategoryId\": \"{{taskCategoryId}}\",\n      \"taskCategory\": {\n        \"id\": \"{{taskCategoryId}}\",\n        \"name\": \"Graphic Design\",\n        \"isActive\": true\n      }\n    }\n  ]\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Filter by category",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?taskCategoryId={{taskCategoryId}}&priority=HIGH",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Filter by category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL?taskCategoryId=$CATEGORY_ID&priority=HIGH\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"id\": \"{{actionId}}\",\n      \"taskCategoryId\": \"{{taskCategoryId}}\",\n      \"taskCategory\": {\n        \"id\": \"{{taskCategoryId}}\",\n        \"name\": \"Graphic Design\",\n        \"isActive\": true\n      }\n    }\n  ]\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Filter uncategorized",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker?uncategorized=true",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Filter uncategorized. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL?uncategorized=true\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": [\n    {\n      \"taskCategoryId\": null,\n      \"taskCategory\": null\n    }\n  ]\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Assign with category",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/assign",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"assignedTo\": \"{{employeeId}}\",\n  \"estimatedHours\": 2,\n  \"dueDate\": \"2099-01-01\",\n  \"priority\": \"HIGH\",\n  \"taskCategoryId\": \"{{taskCategoryId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Assign with category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/$ACTION_ID/assign\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"assignedTo\\\":\\\"$EMPLOYEE_ID\\\",\\\"estimatedHours\\\":2,\\\"dueDate\\\":\\\"2099-01-01\\\",\\\"priority\\\":\\\"HIGH\\\",\\\"taskCategoryId\\\":\\\"$CATEGORY_ID\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": \"{{taskCategoryId}}\",\n    \"taskCategory\": {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Reassign with category",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/assign",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"assignedTo\": \"{{secondEmployeeId}}\",\n  \"estimatedHours\": 2,\n  \"dueDate\": \"2099-01-01\",\n  \"priority\": \"HIGH\",\n  \"taskCategoryId\": \"{{taskCategoryId}}\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Reassign with category. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/$ACTION_ID/assign\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"assignedTo\\\":\\\"$SECOND_EMPLOYEE_ID\\\",\\\"estimatedHours\\\":2,\\\"dueDate\\\":\\\"2099-01-01\\\",\\\"priority\\\":\\\"HIGH\\\",\\\"taskCategoryId\\\":\\\"$CATEGORY_ID\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{actionId}}\",\n    \"taskCategoryId\": \"{{taskCategoryId}}\",\n    \"taskCategory\": {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Bulk assign",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/assign",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"assignments\": [\n    {\n      \"actionId\": \"{{actionId}}\",\n      \"assignedTo\": \"{{employeeId}}\",\n      \"estimatedHours\": 2,\n      \"dueDate\": \"2099-01-01\",\n      \"priority\": \"HIGH\",\n      \"taskCategoryId\": \"{{taskCategoryId}}\"\n    }\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Bulk assign. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/bulk/assign\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"assignments\\\":[{\\\"actionId\\\":\\\"$ACTION_ID\\\",\\\"assignedTo\\\":\\\"$EMPLOYEE_ID\\\",\\\"estimatedHours\\\":2,\\\"dueDate\\\":\\\"2099-01-01\\\",\\\"priority\\\":\\\"HIGH\\\",\\\"taskCategoryId\\\":\\\"$CATEGORY_ID\\\"}]}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Bulk remove during assignment",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/bulk/assign",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"assignments\": [\n    {\n      \"actionId\": \"{{actionId}}\",\n      \"assignedTo\": \"{{employeeId}}\",\n      \"estimatedHours\": 2,\n      \"dueDate\": \"2099-01-01\",\n      \"priority\": \"HIGH\",\n      \"taskCategoryId\": null\n    }\n  ]\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Bulk remove during assignment. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/bulk/assign\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"assignments\\\":[{\\\"actionId\\\":\\\"$ACTION_ID\\\",\\\"assignedTo\\\":\\\"$EMPLOYEE_ID\\\",\\\"estimatedHours\\\":2,\\\"dueDate\\\":\\\"2099-01-01\\\",\\\"priority\\\":\\\"HIGH\\\",\\\"taskCategoryId\\\":null}]}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"updatedCount\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Request category change",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/retask-requests",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{clientToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"requestReason\": \"Adjust classification\",\n  \"proposedChanges\": {\n    \"taskCategoryId\": \"{{taskCategoryId}}\"\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Request category change. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request POST \"$TRACKER_URL/$ACTION_ID/retask-requests\" -H \"Authorization: Bearer $CLIENT_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"requestReason\\\":\\\"Adjust classification\\\",\\\"proposedChanges\\\":{\\\"taskCategoryId\\\":\\\"$CATEGORY_ID\\\"}}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "pm.collectionVariables.set(\"retaskRequestId\",pm.response.json().data.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 201,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{retaskRequestId}}\",\n    \"status\": \"PENDING\",\n    \"proposedChanges\": {\n      \"taskCategoryId\": \"{{taskCategoryId}}\"\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Request category removal",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/{{actionId}}/retask-requests",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{clientToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"requestReason\": \"Adjust classification\",\n  \"proposedChanges\": {\n    \"taskCategoryId\": null\n  }\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Request category removal. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request POST \"$TRACKER_URL/$ACTION_ID/retask-requests\" -H \"Authorization: Bearer $CLIENT_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"requestReason\\\":\\\"Adjust classification\\\",\\\"proposedChanges\\\":{\\\"taskCategoryId\\\":null}}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(201));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));",
+                          "pm.collectionVariables.set(\"retaskRequestId\",pm.response.json().data.id);"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 201,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{retaskRequestId}}\",\n    \"status\": \"PENDING\",\n    \"proposedChanges\": {\n      \"taskCategoryId\": null\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Re-task details",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/retask-requests/{{retaskRequestId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Re-task details. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/retask-requests/$REQUEST_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{retaskRequestId}}\",\n    \"status\": \"PENDING\",\n    \"currentTaskCategory\": null,\n    \"proposedTaskCategory\": {\n      \"id\": \"{{taskCategoryId}}\",\n      \"name\": \"Graphic Design\",\n      \"isActive\": true\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Re-task approve",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/retask-requests/{{retaskRequestId}}/approve",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Re-task approve. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/retask-requests/$REQUEST_ID/approve\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{retaskRequestId}}\",\n    \"status\": \"APPROVED\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Re-task reject",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/retask-requests/{{retaskRequestId}}/reject",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{\n  \"reviewRemarks\": \"Keep original\"\n}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Re-task reject. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/retask-requests/$REQUEST_ID/reject\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -H \"Content-Type: application/json\" --data \"{\\\"reviewRemarks\\\":\\\"Keep original\\\"}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{retaskRequestId}}\",\n    \"status\": \"REJECTED\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Re-task withdraw",
+                  "request": {
+                    "method": "PATCH",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/retask-requests/{{retaskRequestId}}/withdraw",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{clientToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "header": [
+                      {
+                        "key": "Content-Type",
+                        "value": "application/json"
+                      }
+                    ],
+                    "body": {
+                      "mode": "raw",
+                      "raw": "{}",
+                      "options": {
+                        "raw": {
+                          "language": "json"
+                        }
+                      }
+                    },
+                    "description": "Re-task withdraw. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request PATCH \"$TRACKER_URL/retask-requests/$REQUEST_ID/withdraw\" -H \"Authorization: Bearer $CLIENT_TOKEN\" -H \"Content-Type: application/json\" --data \"{}\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"{{retaskRequestId}}\",\n    \"status\": \"WITHDRAWN\"\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Category summary",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/summary?taskCategoryId={{taskCategoryId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Category summary. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/summary?taskCategoryId=$CATEGORY_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"categorySummary\": [\n      {\n        \"taskCategoryId\": \"{{taskCategoryId}}\",\n        \"categoryName\": \"Graphic Design\",\n        \"totalActions\": 1,\n        \"completedActions\": 0,\n        \"pendingActions\": 1,\n        \"overdueActions\": 0\n      }\n    ]\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Dashboard category filter",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/dashboard/action-tracker?projectId={{projectId}}&taskCategoryId={{taskCategoryId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Dashboard category filter. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$BASE_URL/dashboard/action-tracker?projectId=$PROJECT_ID&taskCategoryId=$CATEGORY_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"actions\": {\n      \"totalActions\": 1\n    }\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "work-summary",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/work-summary?taskCategoryId={{taskCategoryId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "work-summary. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/work-summary?taskCategoryId=$CATEGORY_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"totalActions\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "employee-work-summary",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/employee-work-summary?taskCategoryId={{taskCategoryId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "employee-work-summary. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/employee-work-summary?taskCategoryId=$CATEGORY_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": []\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Excel template",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/template",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Excel template. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/excel/template\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -o actions.xlsx\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "name": "Excel preview",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/preview",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "importMode",
+                          "type": "text",
+                          "value": "ALL_OR_NOTHING"
+                        }
+                      ]
+                    },
+                    "description": "Excel preview. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request POST \"$TRACKER_URL/excel/preview\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -F \"file=@actions.xlsx\" -F \"importMode=ALL_OR_NOTHING\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"validRows\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Excel import",
+                  "request": {
+                    "method": "POST",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/import",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "body": {
+                      "mode": "formdata",
+                      "formdata": [
+                        {
+                          "key": "file",
+                          "type": "file",
+                          "src": []
+                        },
+                        {
+                          "key": "importMode",
+                          "type": "text",
+                          "value": "ALL_OR_NOTHING"
+                        }
+                      ]
+                    },
+                    "description": "Excel import. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request POST \"$TRACKER_URL/excel/import\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -F \"file=@actions.xlsx\" -F \"importMode=ALL_OR_NOTHING\"\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));",
+                          "pm.test(\"Envelope\", () => pm.expect(pm.response.json().success).to.eql(true));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "{\n  \"success\": true,\n  \"data\": {\n    \"importedRows\": 1\n  }\n}"
+                    }
+                  ]
+                },
+                {
+                  "name": "Excel export",
+                  "request": {
+                    "method": "GET",
+                    "url": "{{baseUrl}}/projects/{{projectId}}/action-tracker/excel/export?taskCategoryId={{taskCategoryId}}",
+                    "auth": {
+                      "type": "bearer",
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "value": "{{superAdminToken}}",
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "description": "Excel export. Run individually with matching workspace and test records.\n\n~~~bash\ncurl --request GET \"$TRACKER_URL/excel/export?taskCategoryId=$CATEGORY_ID\" -H \"Authorization: Bearer $ADMIN_TOKEN\" -o export.xlsx\n~~~"
+                  },
+                  "event": [
+                    {
+                      "listen": "test",
+                      "script": {
+                        "type": "text/javascript",
+                        "exec": [
+                          "pm.test(\"Expected HTTP status\", () => pm.response.to.have.status(200));"
+                        ]
+                      }
+                    }
+                  ],
+                  "response": [
+                    {
+                      "name": "Example (selected fields)",
+                      "code": 200,
+                      "body": "",
+                      "header": [
+                        {
+                          "key": "Content-Type",
+                          "value": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        }
+                      ]
                     }
                   ]
                 }
@@ -20651,6 +22456,18 @@
     },
     {
       "key": "reuploadId",
+      "value": ""
+    },
+    {
+      "key": "taskCategoryId",
+      "value": ""
+    },
+    {
+      "key": "retaskRequestId",
+      "value": ""
+    },
+    {
+      "key": "secondEmployeeId",
       "value": ""
     }
   ]

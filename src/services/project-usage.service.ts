@@ -1,3 +1,4 @@
+import { TaskCategory } from '../entities/task-category.entity';
 import { Approval, ActionWorkLog } from '../entities/work.entity';
 import { DocumentFile, DocumentFolder } from '../entities/document.entity';
 import { ActionTrackerItem } from '../entities/action-tracker.entity';
@@ -15,6 +16,7 @@ type Dependency = (m: EntityManager, ids: string[], detailed: boolean) => Promis
 const grouped =
   (
     entity:
+      | typeof TaskCategory
       | typeof PasswordCategory
       | typeof DocumentFolder
       | typeof DocumentFile
@@ -31,6 +33,7 @@ const grouped =
       .groupBy('d.projectId')
       .getRawMany();
 const sources: Record<string, Dependency> = {
+  taskCategories: grouped(TaskCategory),
   approvals: grouped(Approval),
   workLogs: grouped(ActionWorkLog),
   passwordCategories: grouped(PasswordCategory),

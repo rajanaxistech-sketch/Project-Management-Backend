@@ -17,6 +17,7 @@ import { UserProject } from '../entities/user-project.entity';
 import * as passwordEntities from '../entities/password.entity';
 import { ContentCalendar } from '../entities/content-calendar.entity';
 import * as documents from '../entities/document.entity';
+import { TaskCategory, TaskCategoryEvent } from '../entities/task-category.entity';
 import * as tracker from '../entities/action-tracker.entity';
 export const source = new DataSource({
   ...(mssql
@@ -43,6 +44,8 @@ export const source = new DataSource({
   password: db.DB_PASSWORD,
   database: db.DB_NAME,
   entities: [
+    TaskCategory,
+    TaskCategoryEvent,
     Company,
     ...Object.values(work),
     ...Object.values(grants),

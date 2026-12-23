@@ -47,7 +47,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   } else if (err.type === 'entity.too.large') {
     status = 413;
     message = 'Request too large';
-  } else console.error(req.method, 'Request failed');
+  } else console.error(req.method, req.originalUrl, err instanceof Error ? err.message : String(err));
   const code =
     (err instanceof ApiError && err.code) ||
     (status >= 500 && res.locals.importingExcel ? 'EXCEL_IMPORT_FAILED' : undefined) ||

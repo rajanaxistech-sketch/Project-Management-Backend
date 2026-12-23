@@ -1,5 +1,6 @@
 export const SYSTEM = 'super_admin';
 export const PROJECT_ASSIGN = 'settings.users.assign_project';
+export const taskCategoryKey = 'project.task_category';
 export const actionTrackerKey = 'project.action_tracker';
 export const documentKey = 'project.documents';
 const standard = ['view', 'create', 'edit', 'delete', 'change_status'];
@@ -60,6 +61,14 @@ export const catalog: MenuGroup[] = [
         label: 'Content Calendar',
         icon: 'CalendarBlank',
         routePath: '/project/content-calendar',
+        dataScope: 'PROJECT',
+        actions: standard,
+      },
+      {
+        key: taskCategoryKey,
+        label: 'Task Category',
+        icon: 'Tag',
+        routePath: '/project/task-categories',
         dataScope: 'PROJECT',
         actions: standard,
       },
