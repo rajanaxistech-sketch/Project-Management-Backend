@@ -94,6 +94,3 @@ Paths are relative to /api/v1. The last six endpoints support legacy clients.
 | GET | /users/:id | Read user |
 | PATCH | /users/:id | Edit user |
 | PATCH | /users/:id/status | Change user status |
-
-
-patch
