@@ -258,6 +258,16 @@ export async function mutate(
     reject('ACTION_EDIT_RESTRICTED', 'Client action restricted.', 403);
   if (!c.manager && !c.client && kind === 'edit' && a.createdBy !== user)
     reject('ACTION_EDIT_RESTRICTED', 'Only the creator can edit this action.', 403);
+  if (
+    !c.manager &&
+    kind === 'edit' &&
+    (input.assignedTo !== undefined || input.estimatedHours !== undefined)
+  )
+    reject(
+      'ACTION_ASSIGNMENT_RESTRICTED',
+      'Only managers can edit assignment or estimated hours.',
+      403,
+    );
   if (!c.manager && !(c.client && (kind === 'request' || kind === 'withdraw'))) {
     if (bulk) reject('ACTION_EDIT_RESTRICTED', 'Bulk management requires manager access.', 403);
     if (kind === 'delete' && previous)

@@ -45,8 +45,16 @@ const assignment = {
 const reason = text(2000);
 const status = z.enum(Status);
 export const settings = z.strictObject({ trackerName: text(255).min(2), trackerOwnerId: uuid });
-export const edit = z
+const baseEdit = z
   .strictObject(fields)
+  .partial()
+  .refine((x) => Object.keys(x).length > 0);
+export const edit = z
+  .strictObject({
+    ...fields,
+    assignedTo: uuid.optional(),
+    estimatedHours: estimatedHours.optional(),
+  })
   .partial()
   .refine((x) => Object.keys(x).length > 0);
 export const createSchema = z.strictObject({
@@ -88,7 +96,7 @@ export const assign = z.strictObject({
 export const due = z.strictObject({ dueDate: date, reason: reason.optional() });
 export const estimation = z.strictObject({ estimatedHours, reason: reason.optional() });
 export const reopen = z.strictObject({ status: status.default(Status.IN_PROGRESS), reason });
-export const request = z.strictObject({ requestReason: reason, proposedChanges: edit });
+export const request = z.strictObject({ requestReason: reason, proposedChanges: baseEdit });
 export const approve = z
   .strictObject(assignment)
   .partial()

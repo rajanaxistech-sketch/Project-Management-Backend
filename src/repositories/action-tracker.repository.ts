@@ -35,8 +35,10 @@ export type ProjectInfo = { id: string; name: string };
 const staff = ['developer', 'graphic_designer', 'project_manager', 'member'];
 export function context(project: ProjectInfo, a: Access) {
   const admin = a.isSuperAdmin,
-    client = !admin && a.account.role.seedKey === 'client',
-    projectManager = !admin && a.account.role.seedKey === 'project_manager',
+    roleName = a.account.role.name.trim().toLowerCase(),
+    client = !admin && (a.account.role.seedKey === 'client' || roleName === 'client'),
+    projectManager =
+      !admin && (a.account.role.seedKey === 'project_manager' || roleName === 'project manager'),
     manager = admin || projectManager;
   const has = (key: string) => a.permissions.includes(actionTrackerKey + '.' + key);
   if (!manager && !client && !(staff.includes(a.account.role.seedKey ?? '') || has('work')))

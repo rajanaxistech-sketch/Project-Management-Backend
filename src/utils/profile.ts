@@ -4,12 +4,13 @@ export function roleInfo({
   id,
   name,
   description,
+  seedKey,
   isActive,
   isSystemRole,
   createdAt,
   updatedAt,
 }: Role) {
-  return { id, name, description, isActive, isSystemRole, createdAt, updatedAt };
+  return { id, name, description, seedKey, isActive, isSystemRole, createdAt, updatedAt };
 }
 export function publicUser({
   id,
