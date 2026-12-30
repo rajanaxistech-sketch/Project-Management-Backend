@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Priority, Status, Flag, Source, reviews, visibility } from '../constants/action-tracker';
 import { listFields, uuid } from './common.validator';
-import { today } from '../utils/action-tracker-flag';
+import { minAllowedDueDate, today } from '../utils/action-tracker-flag';
 const text = (n: number) =>
   z
     .string()
@@ -36,9 +36,11 @@ const estimatedHours = z
   .nonnegative()
   .max(99999999.99)
   .refine((n) => /^\d+(\.\d{1,2})?$/.test(String(n)), 'Use at most two decimal places.');
+const estimatedMinutes = z.number().int().nonnegative().max(99999999 * 60);
 const assignment = {
   assignedTo: uuid,
-  estimatedHours: estimatedHours.positive(),
+  estimatedHours: estimatedHours.positive().optional(),
+  estimatedMinutes: estimatedMinutes.positive().optional(),
   dueDate: date,
   priority: z.enum(Priority),
 };
@@ -54,6 +56,7 @@ export const edit = z
     ...fields,
     assignedTo: uuid.optional(),
     estimatedHours: estimatedHours.optional(),
+    estimatedMinutes: estimatedMinutes.optional(),
   })
   .partial()
   .refine((x) => Object.keys(x).length > 0);
@@ -61,6 +64,7 @@ export const createSchema = z.strictObject({
   ...fields,
   assignedTo: uuid.optional(),
   estimatedHours: estimatedHours.optional(),
+  estimatedMinutes: estimatedMinutes.optional(),
 });
 export const excelSchema = (day = today()) =>
   createSchema
@@ -82,19 +86,34 @@ export const excelSchema = (day = today()) =>
         if (!x.dueDate) issue('dueDate', 'Due date required.');
       } else if (![Status.NOT_STARTED, Status.CANCELLED].includes(x.status))
         issue('status', 'Assign an employee before starting work.');
-      if (x.dueDate && x.dueDate < x.dateRaised)
-        issue('dueDate', 'Due date cannot precede date raised.');
+      if (x.dueDate && x.dueDate < minAllowedDueDate(x.dateRaised))
+        issue('dueDate', 'Due date cannot be more than 14 days before date raised.');
     });
 export type Input = z.infer<ReturnType<typeof excelSchema>>;
 export const update = z.strictObject({ notes, visibility: z.enum(visibility).default('INTERNAL') });
 export const change = update.extend({ status, notes: notes.optional() });
-export const assign = z.strictObject({
-  ...assignment,
-  taskCategoryId: uuid.nullish(),
-  notes: notes.optional(),
-});
+const assignItem = z
+  .strictObject({
+    ...assignment,
+    taskCategoryId: uuid.nullish(),
+    notes: notes.optional(),
+  })
+  .refine(
+    (x) => x.estimatedMinutes !== undefined || x.estimatedHours !== undefined,
+    { message: 'Estimated hours are required.', path: ['estimatedMinutes'] },
+  );
+export const assign = assignItem;
 export const due = z.strictObject({ dueDate: date, reason: reason.optional() });
-export const estimation = z.strictObject({ estimatedHours, reason: reason.optional() });
+export const estimation = z
+  .strictObject({
+    estimatedHours: estimatedHours.optional(),
+    estimatedMinutes: estimatedMinutes.optional(),
+    reason: reason.optional(),
+  })
+  .refine(
+    (x) => x.estimatedMinutes !== undefined || x.estimatedHours !== undefined,
+    { message: 'Estimated hours are required.', path: ['estimatedMinutes'] },
+  );
 export const reopen = z.strictObject({ status: status.default(Status.IN_PROGRESS), reason });
 export const request = z.strictObject({ requestReason: reason, proposedChanges: baseEdit });
 export const approve = z
@@ -111,7 +130,19 @@ export const remove = z.strictObject({ ids }),
   bulkStatus = remove.extend({ status }),
   bulkAssign = z.strictObject({
     assignments: z
-      .array(assign.extend({ actionId: uuid }))
+      .array(
+        z
+          .strictObject({
+            ...assignment,
+            actionId: uuid,
+            taskCategoryId: uuid.nullish(),
+            notes: notes.optional(),
+          })
+          .refine(
+            (x) => x.estimatedMinutes !== undefined || x.estimatedHours !== undefined,
+            { message: 'Estimated hours are required.', path: ['estimatedMinutes'] },
+          ),
+      )
       .min(1)
       .max(100)
       .refine((x) => new Set(x.map((a) => a.actionId)).size === x.length),
@@ -172,6 +203,7 @@ export const codes: Record<string, string> = {
   taskCategoryId: 'TASK_CATEGORY_INVALID',
   action: 'ACTION_REQUIRED',
   estimatedHours: 'INVALID_ESTIMATED_HOURS',
+  estimatedMinutes: 'INVALID_ESTIMATED_HOURS',
   assignedTo: 'INVALID_ASSIGNEE',
   visibility: 'INVALID_UPDATE_VISIBILITY',
   requestReason: 'RETASK_REASON_REQUIRED',
@@ -189,7 +221,8 @@ export const codes: Record<string, string> = {
   notes: 'INVALID_ACTION_UPDATE',
 };
 export function code(field: string, message: string) {
-  return message === 'Due date cannot precede date raised.'
+  return message === 'Due date cannot precede date raised.' ||
+    message === 'Due date cannot be more than 14 days before date raised.'
     ? 'DUE_DATE_BEFORE_DATE_RAISED'
     : (codes[field] ?? 'INVALID_REQUEST');
 }

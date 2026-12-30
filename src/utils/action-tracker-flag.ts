@@ -4,6 +4,9 @@ import { localDay } from './content-calendar-date';
 import { defaultTimezone } from '../constants/content-calendar';
 export const today = (now = new Date(), zone = process.env.BUSINESS_TIMEZONE || defaultTimezone) =>
   localDay(now, zone).toString();
+export const MAX_BACKDATED_DUE_DAYS = 14;
+export const minAllowedDueDate = (dateRaised: string) =>
+  Temporal.PlainDate.from(dateRaised).subtract({ days: MAX_BACKDATED_DUE_DAYS }).toString();
 const soon = 3;
 export function calculateActionFlag(
   { dueDate, status }: { dueDate?: string | null; status: Status },

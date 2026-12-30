@@ -93,7 +93,8 @@ export function permissions(c: Context, a: Item, pending: boolean) {
     canUpdateStatus:
       working &&
       !c.client &&
-      (c.manager || (isOwn && (!!a.estimatedHours || !a.ownerId) && c.has('change_status'))),
+      (c.manager ||
+        (isOwn && (!!a.estimatedMinutes || !!a.estimatedHours || !a.ownerId) && c.has('change_status'))),
     canAddNotes: (c.manager || isOwn) && c.has('edit'),
     canViewEstimatedHours: true,
   };
@@ -250,7 +251,9 @@ export async function items(
       createdBy: a.creator,
       assignedTo: a.owner,
       isAssigned: !!a.ownerId,
-      requiresEstimation: !!a.ownerId && !a.estimatedHours,
+      estimatedMinutes:
+        a.estimatedMinutes ?? (a.estimatedHours != null ? Math.round(a.estimatedHours * 60) : null),
+      requiresEstimation: !!a.ownerId && !a.estimatedMinutes && !a.estimatedHours,
       ...(ctx.admin || ctx.client
         ? { hasPendingRetask: pending, pendingRequestId: raw[i].pending_id }
         : {}),
@@ -294,6 +297,20 @@ export async function summary(c: Context, q: Query) {
     .addSelect(
       "SUM(CASE WHEN a.status='COMPLETED' THEN a.estimatedHours ELSE 0 END)",
       'completedEstimatedHours',
+    )
+    .addSelect(
+      'SUM(COALESCE(a.estimatedMinutes, ROUND(a.estimatedHours * 60, 0)))',
+      'totalEstimatedMinutes',
+    )
+    .addSelect(
+      'SUM(CASE WHEN ' +
+        open +
+        ' THEN COALESCE(a.estimatedMinutes, ROUND(a.estimatedHours * 60, 0)) ELSE 0 END)',
+      'openEstimatedMinutes',
+    )
+    .addSelect(
+      "SUM(CASE WHEN a.status='COMPLETED' THEN COALESCE(a.estimatedMinutes, ROUND(a.estimatedHours * 60, 0)) ELSE 0 END)",
+      'completedEstimatedMinutes',
     );
   const row = (await qb.getRawOne()) as Record<string, string | number>;
   const { critical, high, medium, low, ...out } = Object.fromEntries(

@@ -101,6 +101,8 @@ export class ActionTrackerItem extends TrackerRecord {
     },
   })
   estimatedHours!: number | null;
+  @Column({ name: 'estimated_minutes', type: 'int', nullable: true })
+  estimatedMinutes!: number | null;
   @Column({ ...text, name: 'drive_link', nullable: true }) driveLink!: string | null;
   @Column({ length: 10, default: 'INTERNAL' }) origin!: string;
   @Column({ default: 1 }) version!: number;

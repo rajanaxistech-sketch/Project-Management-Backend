@@ -101,6 +101,30 @@ function detect(sheets: Worksheet[]) {
     'EXCEL_HEADERS_MISSING',
   );
 }
+function parseEstimatedTimeCell(raw: string): {
+  estimatedHours?: number;
+  estimatedMinutes?: number;
+} {
+  const s = raw.trim();
+  if (!s) return {};
+  if (/^\d+(\.\d{1,2})?$/.test(s)) {
+    const hrs = Number(s);
+    return { estimatedHours: hrs, estimatedMinutes: Math.round(hrs * 60) };
+  }
+  const hm = s.match(/^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m)?$/i);
+  if (hm && (hm[1] !== undefined || hm[2] !== undefined)) {
+    const h = Number(hm[1] ?? 0);
+    const m = Number(hm[2] ?? 0);
+    if (m < 60) {
+      const totalMins = h * 60 + m;
+      return {
+        estimatedMinutes: totalMins,
+        estimatedHours: Number((totalMins / 60).toFixed(2)),
+      };
+    }
+  }
+  return { estimatedHours: NaN };
+}
 function date(value: unknown, system: boolean) {
   if (
     typeof value === 'string' &&
@@ -172,11 +196,7 @@ export async function parse(buffer: Buffer, filename = '') {
       notes: str('notes') || undefined,
       dateRaised: values.has('dateRaised') ? date(values.get('dateRaised'), system) : undefined,
       driveLink: str('driveLink') || undefined,
-      estimatedHours: values.has('estimatedHours')
-        ? /^\d+(\.\d{1,2})?$/.test(str('estimatedHours'))
-          ? Number(str('estimatedHours'))
-          : NaN
-        : undefined,
+      ...(values.has('estimatedHours') ? parseEstimatedTimeCell(str('estimatedHours')) : {}),
       dueDate: values.has('dueDate') ? date(values.get('dueDate'), system) : undefined,
     };
     rows.push({

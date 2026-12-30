@@ -11,6 +11,7 @@ import {
 } from '../entities/action-tracker.entity';
 import { normalize, Source, Status } from '../constants/action-tracker';
 import * as repo from '../repositories/action-tracker.repository';
+import { minAllowedDueDate } from '../utils/action-tracker-flag';
 import { ApiError } from '../utils/api-error';
 import * as v from '../validators/action-tracker.validator';
 type Context = repo.Context;
@@ -81,8 +82,10 @@ export async function insert(m: EntityManager, c: Context, inputs: v.Input[], so
   const rows = inputs.map(({ notes, referenceNo, assignedTo, ...data }) => {
     const id = randomUUID();
     if (notes) updates.push({ actionId: id, notes, createdBy: c.user });
+    const est = normalizeEstimation(data);
     return {
       ...data,
+      ...est,
       ownerId: assignedTo ?? null,
       origin: c.client ? 'CLIENT' : 'INTERNAL',
       ...(assignedTo ? { assignedAt: now, firstAssignedAt: now, assignedBy: c.user } : {}),
@@ -140,31 +143,66 @@ function requireCategory(category: { isActive: boolean } | undefined, approval =
     );
   if (!category.isActive) reject('TASK_CATEGORY_INACTIVE', 'Choose an active task category.', 409);
 }
+function normalizeEstimation(a: {
+  estimatedHours?: number | null;
+  estimatedMinutes?: number | null;
+}) {
+  if (a.estimatedMinutes !== undefined) {
+    if (a.estimatedMinutes === null || a.estimatedMinutes <= 0) {
+      return { estimatedMinutes: undefined, estimatedHours: undefined };
+    }
+    const mins = Math.round(a.estimatedMinutes);
+    return {
+      estimatedMinutes: mins,
+      estimatedHours: Number((mins / 60).toFixed(2)),
+    };
+  }
+  if (a.estimatedHours !== undefined) {
+    if (a.estimatedHours === null || a.estimatedHours <= 0) {
+      return { estimatedMinutes: undefined, estimatedHours: undefined };
+    }
+    const hrs = a.estimatedHours;
+    return {
+      estimatedHours: hrs,
+      estimatedMinutes: Math.round(hrs * 60),
+    };
+  }
+  return {};
+}
 function validateFields(
   a: {
     dueDate?: string | null;
     dateRaised: string;
     priority?: string | null;
     estimatedHours?: number | null;
+    estimatedMinutes?: number | null;
   },
   assigned: boolean,
 ) {
-  if (a.dueDate && a.dueDate < a.dateRaised)
-    reject('INVALID_DUE_DATE', 'Due date cannot precede date raised.');
+  if (a.dueDate && a.dueDate < minAllowedDueDate(a.dateRaised))
+    reject('INVALID_DUE_DATE', 'Due date cannot be more than 14 days before date raised.');
   if (assigned) {
-    if (a.estimatedHours === null || a.estimatedHours === undefined)
+    const hasHours = a.estimatedHours !== null && a.estimatedHours !== undefined;
+    const hasMinutes = a.estimatedMinutes !== null && a.estimatedMinutes !== undefined;
+    if (!hasHours && !hasMinutes)
       reject('ESTIMATED_HOURS_REQUIRED', 'Estimated hours are required.');
     if (!a.priority) reject('PRIORITY_REQUIRED', 'Priority is required.');
     if (!a.dueDate) reject('DUE_DATE_REQUIRED', 'Due date is required.');
   }
 }
 export async function create(m: EntityManager, c: Context, input: z.infer<typeof v.createSchema>) {
-  if (c.client && (input.assignedTo || input.estimatedHours !== undefined))
+  if (
+    c.client &&
+    (input.assignedTo ||
+      input.estimatedHours !== undefined ||
+      input.estimatedMinutes !== undefined)
+  )
     reject('ACTION_ASSIGNMENT_RESTRICTED', 'Clients cannot assign actions.', 403);
   if (
     !c.manager &&
     ((input.assignedTo && input.assignedTo !== c.user) ||
-      (input.estimatedHours !== undefined && input.assignedTo !== c.user))
+      ((input.estimatedHours !== undefined || input.estimatedMinutes !== undefined) &&
+        input.assignedTo !== c.user))
   )
     reject(
       'ACTION_ASSIGNMENT_RESTRICTED',
@@ -173,6 +211,7 @@ export async function create(m: EntityManager, c: Context, input: z.infer<typeof
     );
   const row = {
     ...input,
+    ...normalizeEstimation(input),
     dateRaised: c.day,
     status: Status.NOT_STARTED,
     person: null,
@@ -180,6 +219,7 @@ export async function create(m: EntityManager, c: Context, input: z.infer<typeof
   };
   validateFields(row, !!row.assignedTo);
   if (row.estimatedHours === 0) row.estimatedHours = undefined;
+  if (row.estimatedMinutes === 0) row.estimatedMinutes = undefined;
   if (row.assignedTo) await requireOwner(m, c, row.assignedTo);
   const [saved] = await insert(m, c, [row], Source.MANUAL);
   return repo.details(m, c, saved.id);
@@ -261,7 +301,9 @@ export async function mutate(
   if (
     !c.manager &&
     kind === 'edit' &&
-    (input.assignedTo !== undefined || input.estimatedHours !== undefined)
+    (input.assignedTo !== undefined ||
+      input.estimatedHours !== undefined ||
+      input.estimatedMinutes !== undefined)
   )
     reject(
       'ACTION_ASSIGNMENT_RESTRICTED',
@@ -368,7 +410,13 @@ export async function mutate(
     if (kind !== 'approve') return m.findOneByOrFail(Retask, { id });
   }
   const { assignedTo, notes, visibility, reason, status, reopen, reviewRemarks, ...fields } = patch;
-  const change: Partial<Item> = { ...fields, updatedBy: user };
+  const est = normalizeEstimation(fields);
+  const change: Partial<Item> = {
+    ...fields,
+    ...(est.estimatedHours !== undefined ? { estimatedHours: est.estimatedHours } : {}),
+    ...(est.estimatedMinutes !== undefined ? { estimatedMinutes: est.estimatedMinutes } : {}),
+    updatedBy: user,
+  };
   if (kind === 'estimation' && !a.ownerId)
     reject('ACTION_NOT_ASSIGNED', 'Assign an employee before revising the estimate.', 409);
   if (assignedTo) {
@@ -425,8 +473,14 @@ export async function mutate(
   }
   if (kind !== 'update') {
     if (!['status', 'reopen'].includes(kind)) change.version = a.version + 1;
+    if (a.estimatedHours !== result.estimatedHours || a.estimatedMinutes !== result.estimatedMinutes) {
+      await event(
+        'ESTIMATION_UPDATED',
+        { estimatedHours: result.estimatedHours, estimatedMinutes: result.estimatedMinutes, reason },
+        { estimatedHours: a.estimatedHours, estimatedMinutes: a.estimatedMinutes },
+      );
+    }
     for (const [key, name] of [
-      ['estimatedHours', 'ESTIMATION_UPDATED'],
       ['dueDate', 'DUE_DATE_UPDATED'],
       ['priority', 'PRIORITY_UPDATED'],
     ] as const)
@@ -444,7 +498,10 @@ export async function mutate(
       );
     if (kind === 'edit' || kind === 'approve')
       await event('ACTION_UPDATED', snapshot(result), snapshot(a));
-    if (change.estimatedHours === 0) change.estimatedHours = null;
+    if (fields.estimatedHours === 0 || fields.estimatedMinutes === 0) {
+      change.estimatedHours = null;
+      change.estimatedMinutes = null;
+    }
     change.identityHash = identity({ ...result, assignedTo: result.ownerId ?? undefined });
     await m.update(Item, actionId, change);
   }
