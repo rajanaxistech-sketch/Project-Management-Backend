@@ -1,6 +1,7 @@
 import { users } from '../repositories/user.repository';
 import { resets, readReset } from '../repositories/password-reset.repository';
 import { ApiError } from '../utils/api-error';
+import { logger } from '../utils/logger';
 import { hashPassword, verifyPassword } from '../utils/password';
 import { sign, verify } from '../utils/jwt';
 import { randomToken, digest } from '../utils/token';
@@ -59,7 +60,9 @@ export async function change(user: User, current: string, next: string) {
 }
 export function requestRecovery(email: string) {
   if (!transport) throw new ApiError(503, 'Configure SMTP to enable password recovery');
-  void forgot(email).catch(() => console.error('Password recovery delivery failed'));
+  void forgot(email).catch((err) =>
+    logger.error('AUTH', 'Password recovery delivery failed', { err }),
+  );
 }
 async function forgot(email: string) {
   const user = await users.byEmail(email);

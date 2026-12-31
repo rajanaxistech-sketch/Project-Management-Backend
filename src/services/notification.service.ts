@@ -7,6 +7,7 @@ import { APP_ENV, appConfig, settings, otpConfig } from '../config/env';
 import { renderEmail, sendEmail } from './email.service';
 import { resolveAccess } from './access.service';
 import { ApiError } from '../utils/api-error';
+import { logger } from '../utils/logger';
 import { z } from 'zod';
 export const templates = z.enum([
   'password-reveal-otp',
@@ -70,7 +71,13 @@ async function deliver(log: EmailLog, email: string, code?: string) {
     });
     if (!result || result.rejected?.length) throw Error();
     await m.update(EmailLog, log.id, { status: 'SENT', sentAt: new Date() });
-  } catch {
+  } catch (err) {
+    logger.error('SMTP', 'Email delivery failed', {
+      logId: log.id,
+      template: log.templateKey,
+      code: code ? 'OTP_DELIVERY_FAILED' : 'EMAIL_DELIVERY_FAILED',
+      err,
+    });
     await m.update(EmailLog, log.id, { status: 'FAILED' });
     throw new ApiError(
       503,
@@ -91,7 +98,12 @@ export async function sendPasswordRevealOtp(user: User, eventReference: string, 
 export async function testEmail(user: User, key: Template) {
   if (APP_ENV !== 'local' || user.email !== settings.EMAIL_TEST_RECIPIENT || key === otp)
     throw new ApiError(403, 'Test delivery restricted');
-  if (!(await sendEmail({ ...preview(key), to: user.email }).catch(() => null)))
+  if (
+    !(await sendEmail({ ...preview(key), to: user.email }).catch((err) => {
+      logger.error('SMTP', 'Test email delivery failed', { template: key, userId: user.id, err });
+      return null;
+    }))
+  )
     throw new ApiError(503, 'Test delivery unavailable');
 }
 async function business(
@@ -183,10 +195,21 @@ export async function notify(key: Template, projectId: string, event: string, us
           select: { id: true },
         });
     for (const u of recipients)
-      await business(key, u.id, projectId, event).catch(() =>
-        console.error('Notification delivery unavailable'),
+      await business(key, u.id, projectId, event).catch((err) =>
+        logger.error('NOTIFICATION', 'Notification delivery unavailable', {
+          template: key,
+          projectId,
+          recipientUserId: u.id,
+          event,
+          err,
+        }),
       );
-  } catch {
-    console.error('Business notification unavailable');
+  } catch (err) {
+    logger.error('NOTIFICATION', 'Business notification unavailable', {
+      template: key,
+      projectId,
+      event,
+      err,
+    });
   }
 }

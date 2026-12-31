@@ -12,6 +12,7 @@ import { UserProject } from '../entities/user-project.entity';
 import { Access, Policy } from '../interfaces/access.interface';
 import { NewUser, UserEdit, UserQuery } from '../validators/user.validator';
 import { ApiError } from '../utils/api-error';
+import { logger } from '../utils/logger';
 import { hashPassword } from '../utils/password';
 import { publicUser } from '../utils/profile';
 import { adminWrite, authorize, canManage, deny, isSuper, resolveAccess } from './access.service';
@@ -122,7 +123,9 @@ export async function create(actor: User, policy: Policy, input: NewUser) {
     subject: 'Welcome',
     template: 'welcome',
     context: { name: result.name, loginUrl: new URL('/login', appConfig().FRONTEND_URL).href },
-  }).catch(() => console.error('Welcome email failed'));
+  }).catch((err) =>
+    logger.error('USER', 'Welcome email failed', { userId: result.id, err }),
+  );
   return result;
 }
 export async function find(a: Access, id: string) {

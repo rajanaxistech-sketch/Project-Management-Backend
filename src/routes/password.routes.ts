@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { otpConfig } from '../config/env';
 import { reveal } from '../services/reveal.service';
 import { ok } from '../utils/api-response';
+import { logger } from '../utils/logger';
 import { uuid } from '../validators/common.validator';
 import { Router, RequestHandler, ErrorRequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
@@ -157,8 +158,12 @@ const denied =
         createdBy: req.account?.id,
         changedFields: [],
       });
-    } catch {
-      console.error('Denied credential audit unavailable');
+    } catch (auditErr) {
+      logger.error('PASSWORD_AUDIT', 'Denied credential audit unavailable', {
+        action,
+        userId: req.account?.id,
+        err: auditErr,
+      });
     }
     next(err);
   };

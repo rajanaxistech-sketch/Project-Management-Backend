@@ -1,4 +1,4 @@
-﻿import {
+import {
   S3Client,
   PutObjectCommand,
   DeleteObjectCommand,
@@ -13,6 +13,7 @@ import { join, dirname } from 'node:path';
 import { storage as s } from '../config/env';
 import { DocumentFile, DocumentCleanup } from '../entities/document.entity';
 import { ApiError } from '../utils/api-error';
+import { logger } from '../utils/logger';
 import { source } from '../database/data-source';
 
 export type Stored = Pick<DocumentFile, 'storageKey' | 'storageProvider'>;
@@ -116,8 +117,11 @@ export async function cleanup(objects: Stored[]) {
         continue;
       await remove(obj);
       await source.manager.delete(DocumentCleanup, where);
-    } catch {
-      console.error('Document cleanup pending. Review document_cleanup.');
+    } catch (err) {
+      logger.error('DOCUMENT_STORAGE', 'Document cleanup pending. Review document_cleanup.', {
+        storageKey: obj.storageKey,
+        err,
+      });
     }
   }
 }

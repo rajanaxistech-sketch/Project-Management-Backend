@@ -5,6 +5,7 @@ import { CalendarBatch, CalendarEvent } from '../entities/calendar-history.entit
 import { ContentCalendar as Content } from '../entities/content-calendar.entity';
 import { Approval } from '../entities/work.entity';
 import { ApiError } from '../utils/api-error';
+import { logger } from '../utils/logger';
 import { Access, Policy } from '../interfaces/access.interface';
 import { audit, write, project } from './content-calendar.service';
 import { parseExcel, processExcel } from './content-calendar-excel.service';
@@ -214,8 +215,11 @@ export async function replacement(
           requireAdmin(current);
           await m.insert(CalendarBatch, attempt);
         });
-      } catch {
-        console.error('Calendar failure history unavailable');
+      } catch (historyErr) {
+        logger.error('CONTENT_CALENDAR', 'Calendar failure history unavailable', {
+          projectId,
+          err: historyErr,
+        });
       }
     }
     throw error;

@@ -6,6 +6,7 @@ import { EntityManager } from 'typeorm';
 import { ProjectPassword, PasswordCategory } from '../entities/password.entity';
 import { UserProject } from '../entities/user-project.entity';
 import { ApiError } from '../utils/api-error';
+import { logger } from '../utils/logger';
 
 import { ContentCalendar } from '../entities/content-calendar.entity';
 type Counts = { projectId: string; count: string | number }[];
@@ -104,7 +105,8 @@ export async function dependencies(
       }
     }
     return results;
-  } catch {
+  } catch (err) {
+    logger.error('PROJECT_USAGE', 'Unable to verify project usage', { projectIds: ids, err });
     throw new ApiError(500, 'Unable to verify project usage.', 'PROJECT_USAGE_CHECK_FAILED');
   }
 }

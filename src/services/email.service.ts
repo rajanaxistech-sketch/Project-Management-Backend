@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { sender, transport } from '../config/mail';
 import { Email } from '../interfaces/email.interface';
 import { getSetting } from '../repositories/setting.repository';
+import { logger } from '../utils/logger';
 const engine = Handlebars.create();
 const load = (name: string) =>
   readFileSync(join(__dirname, '../templates/email', name + '.hbs'), 'utf8');
@@ -18,7 +19,13 @@ export function renderEmail(template: Email['template'], context: Email['context
   });
 }
 export async function sendEmail(mail: Email) {
-  if (!transport) return;
+  if (!transport) {
+    logger.warn('SMTP', 'Email skipped because SMTP transport is disabled', {
+      template: mail.template,
+      subject: mail.subject,
+    });
+    return;
+  }
   const appName =
     settings.APP_NAME ??
     mail.context.appName?.toString() ??

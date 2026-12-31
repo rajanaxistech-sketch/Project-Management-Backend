@@ -119,12 +119,13 @@ export function appConfig() {
   );
 }
 export function mailConfig() {
+  const merged = { ...file, ...process.env };
   if (
-    !file.SMTP_HOST &&
-    !file.SMTP_USER &&
-    !file.SMTP_PASSWORD &&
-    !file.MAIL_FROM_ADDRESS &&
-    !file.EMAIL_FROM
+    !merged.SMTP_HOST &&
+    !merged.SMTP_USER &&
+    !merged.SMTP_PASSWORD &&
+    !merged.MAIL_FROM_ADDRESS &&
+    !merged.EMAIL_FROM
   )
     return null;
   return validate(
@@ -135,8 +136,10 @@ export function mailConfig() {
       SMTP_PASSWORD: z.string().min(1),
       EMAIL_FROM: z.email(),
       SMTP_SECURE: flag.optional(),
+      SMTP_DEBUG: flag.optional(),
+      SMTP_IP_FAMILY: z.enum(['4', '6']).optional(),
     }),
-    { ...file, EMAIL_FROM: file.MAIL_FROM_ADDRESS || file.EMAIL_FROM },
+    { ...merged, EMAIL_FROM: merged.MAIL_FROM_ADDRESS || merged.EMAIL_FROM },
   );
 }
 export function adminConfig() {

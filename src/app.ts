@@ -9,8 +9,10 @@ import calendar from './routes/content-calendar.routes';
 import routes from './routes';
 import { errorHandler } from './middlewares/error.middleware';
 import { notFound } from './middlewares/not-found.middleware';
+import { requestLogger } from './middlewares/request-logger.middleware';
 export const app = express();
 app.set('trust proxy', 'loopback');
+app.use(requestLogger);
 app.use((_req, res, next) => {
   res.set('Cache-Control', 'no-store');
   next();
